@@ -1,13 +1,13 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/cart_item_model.dart';
+import 'delivery_address_screen.dart';
 import '../services/cart_service.dart';
 import '../widgets/quantity_selector.dart';
 
 class BasketScreen extends StatefulWidget {
-  const BasketScreen({
-    super.key,
-  });
+  const BasketScreen({super.key});
 
   @override
   State<BasketScreen> createState() => _BasketScreenState();
@@ -39,17 +39,15 @@ class _BasketScreenState extends State<BasketScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          "${item.product.nameEn} removed from basket",
-        ),
+        content: Text("${item.product.nameEn} removed from basket"),
         backgroundColor: Colors.red,
       ),
     );
   }
+
   bool get _hasNonVegItem {
     return _items.any(
-      (item) =>
-          item.product.foodType.toLowerCase() == "nonveg",
+      (item) => item.product.foodType.toLowerCase() == "nonveg",
     );
   }
 
@@ -61,13 +59,10 @@ class _BasketScreenState extends State<BasketScreen> {
       // ============================================================
       // APP BAR
       // ============================================================
-
       appBar: AppBar(
         title: const Text(
           "My Basket",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         elevation: 0,
@@ -78,16 +73,13 @@ class _BasketScreenState extends State<BasketScreen> {
       // ============================================================
       // BODY
       // ============================================================
-
       body: _items.isEmpty
           ? _buildEmptyBasket()
           : Column(
               children: [
-
                 // --------------------------------------------------
                 // ITEM COUNT
                 // --------------------------------------------------
-
                 Container(
                   width: double.infinity,
                   color: Colors.white,
@@ -107,16 +99,12 @@ class _BasketScreenState extends State<BasketScreen> {
                 // --------------------------------------------------
                 // CART ITEMS
                 // --------------------------------------------------
-
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.all(12),
                     itemCount: _items.length,
                     itemBuilder: (context, index) {
-                      return _buildCartItem(
-                        _items[index],
-                        index,
-                      );
+                      return _buildCartItem(_items[index], index);
                     },
                   ),
                 ),
@@ -124,7 +112,6 @@ class _BasketScreenState extends State<BasketScreen> {
                 // --------------------------------------------------
                 // SUMMARY
                 // --------------------------------------------------
-
                 _buildBasketSummary(),
               ],
             ),
@@ -135,26 +122,19 @@ class _BasketScreenState extends State<BasketScreen> {
   // CART ITEM
   // ================================================================
 
-  Widget _buildCartItem(
-    CartItemModel item,
-    int index,
-  ) {
+  Widget _buildCartItem(CartItemModel item, int index) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
             // ------------------------------------------------------
             // IMAGE
             // ------------------------------------------------------
-
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Image.network(
@@ -162,8 +142,7 @@ class _BasketScreenState extends State<BasketScreen> {
                 width: 85,
                 height: 85,
                 fit: BoxFit.cover,
-                loadingBuilder:
-                    (context, child, loadingProgress) {
+                loadingBuilder: (context, child, loadingProgress) {
                   if (loadingProgress == null) {
                     return child;
                   }
@@ -173,21 +152,16 @@ class _BasketScreenState extends State<BasketScreen> {
                     height: 85,
                     color: Colors.grey.shade200,
                     child: const Center(
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                   );
                 },
-                errorBuilder:
-                    (context, error, stackTrace) {
+                errorBuilder: (context, error, stackTrace) {
                   return Container(
                     width: 85,
                     height: 85,
                     color: Colors.grey.shade200,
-                    child: const Icon(
-                      Icons.image_not_supported,
-                    ),
+                    child: const Icon(Icons.image_not_supported),
                   );
                 },
               ),
@@ -198,16 +172,12 @@ class _BasketScreenState extends State<BasketScreen> {
             // ------------------------------------------------------
             // PRODUCT DETAILS
             // ------------------------------------------------------
-
             Expanded(
               child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-
                   Row(
                     children: [
-
                       Expanded(
                         child: Text(
                           item.product.nameEn,
@@ -237,27 +207,20 @@ class _BasketScreenState extends State<BasketScreen> {
 
                   Text(
                     "${item.weightLabel} × ${item.quantity}",
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
-                      fontSize: 14,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
                   ),
 
                   const SizedBox(height: 6),
 
                   Text(
                     "₹${item.unitPrice.toStringAsFixed(2)} each",
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                   ),
 
                   const SizedBox(height: 10),
 
                   Row(
                     children: [
-
                       QuantitySelector(
                         quantity: item.quantity,
                         onAdd: () {
@@ -296,12 +259,7 @@ class _BasketScreenState extends State<BasketScreen> {
   Widget _buildBasketSummary() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        20,
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -314,28 +272,18 @@ class _BasketScreenState extends State<BasketScreen> {
       ),
       child: Column(
         children: [
-
           // --------------------------------------------------------
           // SUBTOTAL
           // --------------------------------------------------------
-
           Row(
             children: [
-
-              const Text(
-                "Subtotal",
-                style: TextStyle(
-                  fontSize: 15,
-                ),
-              ),
+              const Text("Subtotal", style: TextStyle(fontSize: 15)),
 
               const Spacer(),
 
               Text(
                 "₹${_cartService.totalAmount.toStringAsFixed(2)}",
-                style: const TextStyle(
-                  fontSize: 15,
-                ),
+                style: const TextStyle(fontSize: 15),
               ),
             ],
           ),
@@ -345,16 +293,9 @@ class _BasketScreenState extends State<BasketScreen> {
           // --------------------------------------------------------
           // DELIVERY
           // --------------------------------------------------------
-
           const Row(
             children: [
-
-              Text(
-                "Delivery",
-                style: TextStyle(
-                  fontSize: 15,
-                ),
-              ),
+              Text("Delivery", style: TextStyle(fontSize: 15)),
 
               Spacer(),
 
@@ -377,16 +318,11 @@ class _BasketScreenState extends State<BasketScreen> {
           // --------------------------------------------------------
           // TOTAL
           // --------------------------------------------------------
-
           Row(
             children: [
-
               const Text(
                 "Total",
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
               ),
 
               const Spacer(),
@@ -407,7 +343,6 @@ class _BasketScreenState extends State<BasketScreen> {
           // --------------------------------------------------------
           // CHECKOUT BUTTON
           // --------------------------------------------------------
-
           SizedBox(
             width: double.infinity,
             height: 52,
@@ -420,27 +355,21 @@ class _BasketScreenState extends State<BasketScreen> {
                 ),
               ),
               onPressed: () {
-                    if (!_hasNonVegItem) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            "Please add at least one meat item to continue.",
-                          ),
-                          backgroundColor: Colors.orange,
-                        ),
-                      );
-
-                      return;
-                    }
-
-                    // Continue to checkout
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Ready to proceed to checkout."),
-                        backgroundColor: Colors.green,
+                if (!_hasNonVegItem) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        "Please add at least one meat item to continue.",
                       ),
-                    );
-                  },
+                      backgroundColor: Colors.orange,
+                    ),
+                  );
+
+                  return;
+                }
+
+                _openAddressSelection();
+              },
               // onPressed: () {
               //   // Checkout will be implemented later.
               //   ScaffoldMessenger.of(context).showSnackBar(
@@ -453,16 +382,36 @@ class _BasketScreenState extends State<BasketScreen> {
               // },
               child: const Text(
                 "Proceed to Checkout",
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _openAddressSelection() async {
+    final mobileNumber = FirebaseAuth.instance.currentUser?.phoneNumber;
+    if (mobileNumber == null || mobileNumber.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to find your verified mobile number.'),
+        ),
+      );
+      return;
+    }
+
+    final address = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute<Map<String, dynamic>>(
+        builder: (_) => DeliveryAddressScreen(mobileNumber: mobileNumber),
+      ),
+    );
+
+    if (!mounted || address == null) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Delivery address selected.')));
   }
 
   // ================================================================
@@ -474,10 +423,8 @@ class _BasketScreenState extends State<BasketScreen> {
       child: Padding(
         padding: const EdgeInsets.all(30),
         child: Column(
-          mainAxisAlignment:
-              MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-
             Icon(
               Icons.shopping_basket_outlined,
               size: 80,
@@ -488,10 +435,7 @@ class _BasketScreenState extends State<BasketScreen> {
 
             const Text(
               "Your basket is empty",
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 8),
@@ -499,10 +443,7 @@ class _BasketScreenState extends State<BasketScreen> {
             Text(
               "Add some delicious items to your basket.",
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 15,
-              ),
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 15),
             ),
 
             const SizedBox(height: 24),
@@ -511,9 +452,7 @@ class _BasketScreenState extends State<BasketScreen> {
               onPressed: () {
                 Navigator.pop(context);
               },
-              child: const Text(
-                "Continue Shopping",
-              ),
+              child: const Text("Continue Shopping"),
             ),
           ],
         ),
