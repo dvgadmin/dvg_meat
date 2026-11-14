@@ -4,7 +4,9 @@ import '../widgets/category_section.dart';
 import '../widgets/product_grid.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final String mobileNumber;
+
+  const HomePage({super.key, required this.mobileNumber});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -19,10 +21,11 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF2F7F1),
 
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
+        backgroundColor: Colors.white,
         selectedItemColor: Colors.green,
         unselectedItemColor: Colors.grey,
         items: const [
@@ -38,13 +41,11 @@ class _HomePageState extends State<HomePage> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-
               /// Search + Language
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-
                     Expanded(
                       child: TextField(
                         decoration: InputDecoration(
@@ -69,8 +70,7 @@ class _HomePageState extends State<HomePage> {
                       ],
                       onPressed: (index) {
                         setState(() {
-                          selectedLanguage =
-                              index == 0 ? "en" : "ta";
+                          selectedLanguage = index == 0 ? "en" : "ta";
                         });
                       },
                       children: const [
@@ -99,9 +99,7 @@ class _HomePageState extends State<HomePage> {
                 child: Row(
                   children: [
                     Text(
-                      selectedLanguage == "en"
-                          ? "Product List"
-                          : "பொருட்கள்",
+                      selectedLanguage == "en" ? "Product List" : "பொருட்கள்",
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 18,
@@ -116,7 +114,7 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 15),
 
               CategorySection(
-//                language: selectedLanguage,
+                //                language: selectedLanguage,
                 onCategorySelected: (category) {
                   print("Selected Category = $category");
                   setState(() {
@@ -140,8 +138,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
-
-
 
 // import 'package:flutter/material.dart';
 // import '../widgets/category_section.dart';

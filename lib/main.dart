@@ -1,8 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dvg_meat/screens/home_page.dart';
-import 'package:dvg_meat/tool/CookingOptionsImporter.dart';
-import 'package:dvg_meat/tool/RecommendationImporter.dart';
-import 'package:dvg_meat/tool/firestore_import.dart';
-import 'package:dvg_meat/tool/firestore_import_recommendation.dart';
+import 'package:dvg_meat/screens/mobile_login_screen.dart';
+import 'package:dvg_meat/screens/registration_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -34,7 +33,27 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: HomePage(),
+      home: Builder(
+        builder: (context) => MobileLoginScreen(
+          onVerified: (mobileNumber) async {
+            final customer = await FirebaseFirestore.instance
+                .collection('Customers')
+                .doc(mobileNumber)
+                .get();
+
+            if (!context.mounted) return;
+
+            final destination = customer.exists
+                ? HomePage(mobileNumber: mobileNumber)
+                : RegistrationScreen(mobileNumber: mobileNumber);
+
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute<void>(builder: (_) => destination),
+              (_) => false,
+            );
+          },
+        ),
+      ),
     );
   }
 }
