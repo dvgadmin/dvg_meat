@@ -1,9 +1,14 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../models/cart_item_model.dart';
 import 'delivery_address_screen.dart';
+import 'home_page.dart';
 import '../services/cart_service.dart';
+import '../services/razorpay_service.dart';
 import '../widgets/quantity_selector.dart';
 
 class BasketScreen extends StatefulWidget {
@@ -15,9 +20,30 @@ class BasketScreen extends StatefulWidget {
 
 class _BasketScreenState extends State<BasketScreen> {
   final CartService _cartService = CartService();
+  late final RazorpayService _razorpayService;
+  bool _startingCheckout = false;
+  String? _pendingAppOrderId;
+  String? _checkoutMobileNumber;
 
   List<CartItemModel> get _items => _cartService.items;
   final String foodType = "";
+
+  @override
+  void initState() {
+    super.initState();
+    _razorpayService = RazorpayService(
+      onSuccess: _handlePaymentSuccess,
+      onFailure: _handlePaymentFailure,
+      onWallet: _handleExternalWallet,
+    );
+  }
+
+  @override
+  void dispose() {
+    _razorpayService.dispose();
+    super.dispose();
+  }
+
   void _increaseQuantity(int index) {
     setState(() {
       _cartService.increaseQuantity(index);
@@ -354,22 +380,24 @@ class _BasketScreenState extends State<BasketScreen> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              onPressed: () {
-                if (!_hasNonVegItem) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        "Please add at least one meat item to continue.",
-                      ),
-                      backgroundColor: Colors.orange,
-                    ),
-                  );
+              onPressed: _startingCheckout
+                  ? null
+                  : () {
+                      if (!_hasNonVegItem) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              "Please add at least one meat item to continue.",
+                            ),
+                            backgroundColor: Colors.orange,
+                          ),
+                        );
 
-                  return;
-                }
+                        return;
+                      }
 
-                _openAddressSelection();
-              },
+                      _openAddressSelection();
+                    },
               // onPressed: () {
               //   // Checkout will be implemented later.
               //   ScaffoldMessenger.of(context).showSnackBar(
@@ -408,10 +436,155 @@ class _BasketScreenState extends State<BasketScreen> {
       ),
     );
 
-    if (!mounted || address == null) return;
+    if (!mounted) return;
+    if (address == null) {
+      if (kDebugMode) {
+        debugPrint('[checkout] Address selection returned without a selection.');
+      }
+      return;
+    }
+    final addressId = address['_addressId'];
+    if (addressId is! String || addressId.isEmpty) {
+      if (kDebugMode) {
+        debugPrint('[checkout] Address returned without a valid document ID.');
+      }
+      _showCheckoutError('The selected address could not be identified.');
+      return;
+    }
+
+    if (kDebugMode) {
+      debugPrint('[checkout] Address returned; creating payment order for ${_items.length} cart lines.');
+    }
+    setState(() => _startingCheckout = true);
+    try {
+      if (kDebugMode) {
+        debugPrint('[checkout] Calling createPaymentOrder.');
+      }
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('createPaymentOrder')
+          .call({
+            'addressId': addressId,
+            'items': _items
+                .map(
+                  (item) => {
+                    'productId': item.product.id,
+                    'selectedWeight': item.selectedWeight,
+                    'quantity': item.quantity,
+                  },
+                )
+                .toList(),
+          });
+      final order = Map<String, dynamic>.from(result.data as Map);
+      _pendingAppOrderId = order['appOrderId'] as String?;
+      _checkoutMobileNumber = mobileNumber;
+      if (kDebugMode) {
+        debugPrint(
+          '[checkout] Payment order created; amountPaise=${order['amount']}. Opening Razorpay.',
+        );
+      }
+      _razorpayService.openCheckout(
+        keyId: order['keyId'] as String,
+        orderId: order['orderId'] as String,
+        amount: order['amount'] as int,
+        customerName: (address['Name'] ?? '').toString(),
+        email: '',
+        contact: (address['MobileNumber'] ?? mobileNumber).toString(),
+      );
+    } on FirebaseFunctionsException catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[checkout] createPaymentOrder failed: code=${error.code}, message=${error.message}',
+        );
+      }
+      _showCheckoutError(error.message ?? 'Unable to start payment checkout.');
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('[checkout] Checkout failed before Razorpay opened: $error');
+      }
+      _showCheckoutError('Unable to start payment checkout. Please try again.');
+    } finally {
+      if (mounted) setState(() => _startingCheckout = false);
+    }
+  }
+
+  Future<void> _handlePaymentSuccess(PaymentSuccessResponse response) async {
+    var verified = false;
+    String? verificationError;
+    final appOrderId = _pendingAppOrderId;
+
+    if (appOrderId != null &&
+        response.paymentId != null &&
+        response.orderId != null &&
+        response.signature != null) {
+      try {
+        final result = await FirebaseFunctions.instance
+            .httpsCallable('verifyRazorPayPayment')
+            .call({
+              'appOrderId': appOrderId,
+              'paymentId': response.paymentId,
+              'orderId': response.orderId,
+              'signature': response.signature,
+            });
+        verified = result.data['status'] == 'paid';
+      } catch (error) {
+        verificationError = error is FirebaseFunctionsException
+            ? error.message
+            : 'Payment verification is pending.';
+      }
+    } else {
+      verificationError = 'Payment response is incomplete.';
+    }
+
+    if (verified) _cartService.clearCart();
+    _returnToHome({
+      'status': verified ? 'paid' : 'verification_pending',
+      'appOrderId': appOrderId,
+      'paymentId': response.paymentId,
+      'orderId': response.orderId,
+      'signature': response.signature,
+      'verified': verified,
+      'message': verificationError,
+    });
+  }
+
+  void _handlePaymentFailure(PaymentFailureResponse response) {
+    _returnToHome({
+      'status': 'failed',
+      'appOrderId': _pendingAppOrderId,
+      'code': response.code,
+      'message': response.message,
+      'error': response.error?.toString(),
+    });
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('External wallet selected: ${response.walletName ?? ''}'),
+      ),
+    );
+  }
+
+  void _returnToHome(Map<String, dynamic> paymentResponse) {
+    final mobileNumber = _checkoutMobileNumber;
+    if (!mounted || mobileNumber == null) return;
+    Navigator.of(context).pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => HomePage(
+          mobileNumber: mobileNumber,
+          paymentResponse: paymentResponse,
+        ),
+      ),
+      (_) => false,
+    );
+  }
+
+  void _showCheckoutError(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Delivery address selected.')));
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ================================================================

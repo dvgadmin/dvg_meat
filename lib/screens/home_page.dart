@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import '../widgets/banner_slider.dart';
 import '../widgets/category_section.dart';
 import '../widgets/product_grid.dart';
+import 'order_history_screen.dart';
 
 class HomePage extends StatefulWidget {
   final String mobileNumber;
+  final Map<String, dynamic>? paymentResponse;
 
-  const HomePage({super.key, required this.mobileNumber});
+  const HomePage({super.key, required this.mobileNumber, this.paymentResponse});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -19,9 +21,54 @@ class _HomePageState extends State<HomePage> {
   String selectedLanguage = "en";
 
   @override
+  void initState() {
+    super.initState();
+    final response = widget.paymentResponse;
+    if (response != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final status = response['status'];
+        final paymentId = response['paymentId'];
+        final message = switch (status) {
+          'paid' =>
+            'Payment successful${paymentId == null ? '' : ' ($paymentId)'}',
+          'failed' =>
+            'Payment failed: ${response['message'] ?? 'Please try again.'}',
+          _ => 'Payment received; verification is pending.',
+        };
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F7F1),
+      appBar: AppBar(
+        title: const Text('DVG Meat'),
+        backgroundColor: const Color(0xFFF2F7F1),
+        foregroundColor: const Color(0xFF30363B),
+        elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Order history',
+            icon: const Icon(Icons.receipt_long_outlined),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const OrderHistoryScreen(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
 
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,

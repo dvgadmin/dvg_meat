@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'registration_screen.dart';
@@ -146,8 +147,16 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
     final selected = _addresses
         .where((address) => address.id == _selectedAddressId)
         .firstOrNull;
-    if (selected == null) return;
-    Navigator.of(context).pop(selected.data());
+    if (selected == null) {
+      if (kDebugMode) {
+        debugPrint('[checkout] Address confirmation stopped: no address selected.');
+      }
+      return;
+    }
+    if (kDebugMode) {
+      debugPrint('[checkout] Address confirmed; returning selection to basket.');
+    }
+    Navigator.of(context).pop({...selected.data(), '_addressId': selected.id});
   }
 
   @override
@@ -305,7 +314,12 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                 child: ElevatedButton(
                   onPressed: _selectedAddressId == null
                       ? null
-                      : _confirmAddress,
+                      : () {
+                          if (kDebugMode) {
+                            debugPrint('[checkout] Deliver to this address tapped.');
+                          }
+                          _confirmAddress();
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: green,
                     foregroundColor: Colors.white,
