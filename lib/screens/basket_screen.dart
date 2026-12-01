@@ -80,7 +80,7 @@ class _BasketScreenState extends State<BasketScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: Colors.transparent,
 
       // ============================================================
       // APP BAR
@@ -92,7 +92,7 @@ class _BasketScreenState extends State<BasketScreen> {
         ),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         foregroundColor: Colors.black,
       ),
 
@@ -439,7 +439,9 @@ class _BasketScreenState extends State<BasketScreen> {
     if (!mounted) return;
     if (address == null) {
       if (kDebugMode) {
-        debugPrint('[checkout] Address selection returned without a selection.');
+        debugPrint(
+          '[checkout] Address selection returned without a selection.',
+        );
       }
       return;
     }
@@ -453,7 +455,9 @@ class _BasketScreenState extends State<BasketScreen> {
     }
 
     if (kDebugMode) {
-      debugPrint('[checkout] Address returned; creating payment order for ${_items.length} cart lines.');
+      debugPrint(
+        '[checkout] Address returned; creating payment order for ${_items.length} cart lines.',
+      );
     }
     setState(() => _startingCheckout = true);
     try {

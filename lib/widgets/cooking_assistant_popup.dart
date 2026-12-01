@@ -25,7 +25,7 @@ class _CookingAssistantPopupState
 final CookingOptionService _service = CookingOptionService();
 late Future<List<CookingOptionModel>> _futureCookingOptions;
 bool _showRecommendations = false;
-bool _loadingRecommendations = false;
+final bool _loadingRecommendations = false;
 int? _expandedRecommendationIndex;
 
 final RecommendationService _recommendationService =

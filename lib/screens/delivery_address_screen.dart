@@ -149,12 +149,16 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
         .firstOrNull;
     if (selected == null) {
       if (kDebugMode) {
-        debugPrint('[checkout] Address confirmation stopped: no address selected.');
+        debugPrint(
+          '[checkout] Address confirmation stopped: no address selected.',
+        );
       }
       return;
     }
     if (kDebugMode) {
-      debugPrint('[checkout] Address confirmed; returning selection to basket.');
+      debugPrint(
+        '[checkout] Address confirmed; returning selection to basket.',
+      );
     }
     Navigator.of(context).pop({...selected.data(), '_addressId': selected.id});
   }
@@ -163,10 +167,10 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
   Widget build(BuildContext context) {
     const green = Color(0xFF198754);
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8F5),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Delivery address'),
-        backgroundColor: const Color(0xFFF7F8F5),
+        backgroundColor: Colors.transparent,
         foregroundColor: const Color(0xFF30363B),
         elevation: 0,
         actions: [
@@ -316,7 +320,9 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                       ? null
                       : () {
                           if (kDebugMode) {
-                            debugPrint('[checkout] Deliver to this address tapped.');
+                            debugPrint(
+                              '[checkout] Deliver to this address tapped.',
+                            );
                           }
                           _confirmAddress();
                         },

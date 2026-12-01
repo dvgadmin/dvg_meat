@@ -49,10 +49,11 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F7F1),
+      backgroundColor: Colors.transparent,
+      extendBody: true,
       appBar: AppBar(
         title: const Text('DVG Meat'),
-        backgroundColor: const Color(0xFFF2F7F1),
+        backgroundColor: Colors.transparent,
         foregroundColor: const Color(0xFF30363B),
         elevation: 0,
         actions: [
@@ -72,7 +73,7 @@ class _HomePageState extends State<HomePage> {
 
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         selectedItemColor: Colors.green,
         unselectedItemColor: Colors.grey,
         items: const [

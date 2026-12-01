@@ -207,7 +207,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   Widget build(BuildContext context) {
     const green = Color(0xFF198754);
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8F5),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           widget.isEditingAddress
@@ -216,7 +216,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               ? 'Add new address'
               : 'Create your account',
         ),
-        backgroundColor: const Color(0xFFF7F8F5),
+        backgroundColor: Colors.transparent,
         foregroundColor: const Color(0xFF30363B),
         elevation: 0,
       ),

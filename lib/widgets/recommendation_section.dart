@@ -179,7 +179,7 @@ void dispose() {
               controller: _scrollController,
               scrollDirection: Axis.horizontal,
               itemCount: recommendations.length,
-              separatorBuilder: (_, __) =>
+              separatorBuilder: (_, _) =>
                   const SizedBox(width: 12),
               itemBuilder: (context, index) {
 
@@ -198,7 +198,7 @@ void dispose() {
                     height: 90,
                     fit: BoxFit.cover,
                     errorBuilder:
-                        (_, __, ___) =>
+                        (_, _, _) =>
                             Container(
                       width: 90,
                       height: 90,

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key});
@@ -72,7 +73,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
         .join(' ');
   }
 
-  Future<void> _downloadOrderPdf(
+  Future<void> _saveAndOpenInvoice(
     Map<String, dynamic> order,
     List<Map<String, dynamic>> items,
   ) async {
@@ -187,12 +188,26 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
         );
       }
       if (mounted) {
-        final message = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-            ? 'PDF saved to Files.'
-            : 'PDF downloaded.';
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: AppBar(
+                title: const Text('Invoice'),
+                backgroundColor: Colors.transparent,
+                foregroundColor: const Color(0xFF30363B),
+                elevation: 0,
+              ),
+              body: PdfPreview(
+                build: (_) async => pdfBytes,
+                pdfFileName: '$fileName.pdf',
+                canChangePageFormat: false,
+                canChangeOrientation: false,
+                canDebug: false,
+              ),
+            ),
+          ),
+        );
       }
     } catch (error, stackTrace) {
       debugPrint('Order PDF download failed: $error\n$stackTrace');
@@ -209,10 +224,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F4),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Order History'),
-        backgroundColor: const Color(0xFFF5F7F4),
+        backgroundColor: Colors.transparent,
         foregroundColor: const Color(0xFF30363B),
         elevation: 0,
         actions: [
@@ -363,9 +378,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                                   (order['id'] ?? 'order').toString(),
                                 )
                                 ? null
-                                : () => _downloadOrderPdf(order, items),
-                            icon: const Icon(Icons.download_outlined),
-                            label: const Text('Download PDF'),
+                                : () => _saveAndOpenInvoice(order, items),
+                            icon: const Icon(Icons.receipt_long_outlined),
+                            label: const Text('Invoice'),
                           ),
                         ],
                       ),

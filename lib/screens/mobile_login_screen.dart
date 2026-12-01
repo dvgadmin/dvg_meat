@@ -1,8 +1,6 @@
-
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 
 class MobileLoginScreen extends StatefulWidget {
@@ -10,10 +8,7 @@ class MobileLoginScreen extends StatefulWidget {
   /// Use this callback to check the customer profile and navigate accordingly.
   final Future<void> Function(String mobileNumber) onVerified;
 
-  const MobileLoginScreen({
-    super.key,
-    required this.onVerified,
-  });
+  const MobileLoginScreen({super.key, required this.onVerified});
 
   @override
   State<MobileLoginScreen> createState() => _MobileLoginScreenState();
@@ -21,12 +16,9 @@ class MobileLoginScreen extends StatefulWidget {
 
 class _MobileLoginScreenState extends State<MobileLoginScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  late final Future<String> _backgroundImageUrl;
 
-  final TextEditingController _mobileController =
-      TextEditingController();
-  final TextEditingController _otpController =
-      TextEditingController();
+  final TextEditingController _mobileController = TextEditingController();
+  final TextEditingController _otpController = TextEditingController();
 
   String? _verificationId;
   int? _resendToken;
@@ -47,9 +39,6 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   @override
   void initState() {
     super.initState();
-    _backgroundImageUrl = FirebaseStorage.instance
-        .ref('Banner/dvg_login_background.png.png')
-        .getDownloadURL();
   }
 
   String get _fullMobileNumber {
@@ -236,24 +225,10 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundColor,
+      backgroundColor: Colors.transparent,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          FutureBuilder<String>(
-            future: _backgroundImageUrl,
-            builder: (context, snapshot) {
-              if (snapshot.hasData) {
-                return Image.network(
-                  snapshot.data!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const ColoredBox(color: backgroundColor),
-                );
-              }
-              return const ColoredBox(color: backgroundColor);
-            },
-          ),
           ColoredBox(color: Colors.white.withValues(alpha: 0.29)),
           SafeArea(
             child: Column(
@@ -273,321 +248,356 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
                       child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_otpSent) ...[
-                          const Text(
-                            'Verify your number',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF3F454B),
-                            ),
-                          ),
-                        ] else ...[
-                          const Text(
-                            'Welcome to',
-                            style: TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF454B52),
-                            ),
-                          ),
-                          const Text(
-                            'DVG Meat',
-                            style: TextStyle(
-                              fontSize: 27,
-                              height: 1.15,
-                              fontWeight: FontWeight.w800,
-                              color: primaryColor,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 7),
-                        Text(
-                          _otpSent
-                              ? 'Enter the 6-digit OTP sent to $_fullMobileNumber'
-                              : 'Fresh Meat. Clean & Safe. Delivered to Your Doorstep.',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            height: 1.45,
-                            color: Color(0xFF7C858D),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        if (!_otpSent) ...[
-                          Row(
-                            children: [
-                              Container(
-                                height: 50,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  border: Border.all(color: const Color(0xFFD9DEE3)),
-                                  borderRadius: const BorderRadius.horizontal(
-                                    left: Radius.circular(11),
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text('+91', style: TextStyle(fontWeight: FontWeight.w600)),
-                                    SizedBox(width: 5),
-                                    Icon(Icons.keyboard_arrow_down, size: 18),
-                                  ],
-                                ),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_otpSent) ...[
+                            const Text(
+                              'Verify your number',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF3F454B),
                               ),
-                              Expanded(
-                                child: TextField(
-                                  controller: _mobileController,
-                                  keyboardType: TextInputType.phone,
-                                  maxLength: 10,
-                                  enabled: !_isLoading,
-                                  onChanged: (_) {
-                                    if (_errorMessage.isNotEmpty) {
-                                      setState(() {
-                                        _errorMessage = '';
-                                      });
-                                    }
-                                  },
-                                  decoration: InputDecoration(
-                                    hintText: 'Enter mobile number',
-                                    counterText: '',
-                                    filled: true,
-                                    fillColor: Colors.white,
-                                    contentPadding:
-                                        const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 14,
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: const BorderRadius.horizontal(
-                                        right: Radius.circular(11),
-                                      ),
-                                      borderSide: const BorderSide(color: Color(0xFFD9DEE3)),
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: const BorderRadius.horizontal(
-                                        right: Radius.circular(11),
-                                      ),
-                                      borderSide: const BorderSide(color: Color(0xFFD9DEE3)),
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: const BorderRadius.horizontal(
-                                        right: Radius.circular(11),
-                                      ),
-                                      borderSide: const BorderSide(
-                                        color: primaryColor,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 14),
-
-                          SizedBox(
-                            height: 48,
-                            child: ElevatedButton(
-                              onPressed:
-                                  _isLoading ? null : () => _sendOtp(),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: primaryColor,
-                                foregroundColor: Colors.white,
-                                disabledBackgroundColor:
-                                    primaryColor.withValues(alpha: 0.5),
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      height: 22,
-                                      width: 22,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          'Send OTP',
-                                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                                        ),
-                                        SizedBox(width: 8),
-                                        Icon(Icons.arrow_forward, size: 18),
-                                      ],
-                                    ),
                             ),
-                          ),
-                          const SizedBox(height: 13),
-                          const Row(
-                            children: [
-                              Expanded(child: Divider(height: 1, color: Color(0xFFD9DEE3))),
-                              Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 12),
-                                child: Text('OR', style: TextStyle(color: Colors.black54, fontSize: 12)),
+                          ] else ...[
+                            const Text(
+                              'Welcome to',
+                              style: TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF454B52),
                               ),
-                              Expanded(child: Divider(height: 1, color: Color(0xFFD9DEE3))),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          const Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.call, color: primaryColor, size: 18),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'We will send a 6-digit OTP to verify your mobile number',
-                                  style: TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF8A9299)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ] else ...[
-                          const Text(
-                            '6-digit OTP',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
                             ),
-                          ),
-                          const SizedBox(height: 9),
-
-                          TextField(
-                            controller: _otpController,
-                            keyboardType: TextInputType.number,
-                            maxLength: 6,
-                            autofocus: true,
-                            decoration: InputDecoration(
-                              hintText: 'Enter OTP',
-                              counterText: '',
-                              prefixIcon: const Icon(
-                                Icons.lock_outline,
+                            const Text(
+                              'DVG Meat',
+                              style: TextStyle(
+                                fontSize: 27,
+                                height: 1.15,
+                                fontWeight: FontWeight.w800,
                                 color: primaryColor,
                               ),
-                              filled: true,
-                              fillColor: backgroundColor,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 17,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                  color: primaryColor,
-                                  width: 1.5,
-                                ),
-                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 7),
+                          Text(
+                            _otpSent
+                                ? 'Enter the 6-digit OTP sent to $_fullMobileNumber'
+                                : 'Fresh Meat. Clean & Safe. Delivered to Your Doorstep.',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: Color(0xFF7C858D),
                             ),
                           ),
-
                           const SizedBox(height: 20),
 
-                          SizedBox(
-                            height: 54,
-                            child: ElevatedButton(
-                              onPressed: _isVerifying ? null : _verifyOtp,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: primaryColor,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                          if (!_otpSent) ...[
+                            Row(
+                              children: [
+                                Container(
+                                  height: 50,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    border: Border.all(
+                                      color: const Color(0xFFD9DEE3),
+                                    ),
+                                    borderRadius: const BorderRadius.horizontal(
+                                      left: Radius.circular(11),
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '+91',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      SizedBox(width: 5),
+                                      Icon(Icons.keyboard_arrow_down, size: 18),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              child: _isVerifying
-                                  ? const SizedBox(
-                                      height: 22,
-                                      width: 22,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2,
+                                Expanded(
+                                  child: TextField(
+                                    controller: _mobileController,
+                                    keyboardType: TextInputType.phone,
+                                    maxLength: 10,
+                                    enabled: !_isLoading,
+                                    onChanged: (_) {
+                                      if (_errorMessage.isNotEmpty) {
+                                        setState(() {
+                                          _errorMessage = '';
+                                        });
+                                      }
+                                    },
+                                    decoration: InputDecoration(
+                                      hintText: 'Enter mobile number',
+                                      counterText: '',
+                                      filled: true,
+                                      fillColor: Colors.white,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 14,
+                                          ),
+                                      border: OutlineInputBorder(
+                                        borderRadius:
+                                            const BorderRadius.horizontal(
+                                              right: Radius.circular(11),
+                                            ),
+                                        borderSide: const BorderSide(
+                                          color: Color(0xFFD9DEE3),
+                                        ),
                                       ),
-                                    )
-                                  : const Text(
-                                      'Verify OTP',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius:
+                                            const BorderRadius.horizontal(
+                                              right: Radius.circular(11),
+                                            ),
+                                        borderSide: const BorderSide(
+                                          color: Color(0xFFD9DEE3),
+                                        ),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius:
+                                            const BorderRadius.horizontal(
+                                              right: Radius.circular(11),
+                                            ),
+                                        borderSide: const BorderSide(
+                                          color: primaryColor,
+                                          width: 1.5,
+                                        ),
                                       ),
                                     ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
 
-                          const SizedBox(height: 20),
+                            const SizedBox(height: 14),
 
-                          Center(
-                            child: _resendSeconds > 0
-                                ? Text(
-                                    'Resend OTP in $_resendSeconds seconds',
-                                    style: const TextStyle(
-                                      color: Colors.black54,
-                                      fontSize: 13,
-                                    ),
-                                  )
-                                : TextButton(
-                                    onPressed: _isResending
-                                        ? null
-                                        : () => _sendOtp(resend: true),
-                                    child: _isResending
-                                        ? const Text('Sending...')
-                                        : const Text(
-                                            'Resend OTP',
+                            SizedBox(
+                              height: 48,
+                              child: ElevatedButton(
+                                onPressed: _isLoading ? null : () => _sendOtp(),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: primaryColor,
+                                  foregroundColor: Colors.white,
+                                  disabledBackgroundColor: primaryColor
+                                      .withValues(alpha: 0.5),
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                child: _isLoading
+                                    ? const SizedBox(
+                                        height: 22,
+                                        width: 22,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'Send OTP',
                                             style: TextStyle(
-                                              color: primaryColor,
+                                              fontSize: 15,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
+                                          SizedBox(width: 8),
+                                          Icon(Icons.arrow_forward, size: 18),
+                                        ],
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(height: 13),
+                            const Row(
+                              children: [
+                                Expanded(
+                                  child: Divider(
+                                    height: 1,
+                                    color: Color(0xFFD9DEE3),
                                   ),
-                          ),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 12),
+                                  child: Text(
+                                    'OR',
+                                    style: TextStyle(
+                                      color: Colors.black54,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Divider(
+                                    height: 1,
+                                    color: Color(0xFFD9DEE3),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            const Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.call, color: primaryColor, size: 18),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'We will send a 6-digit OTP to verify your mobile number',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      height: 1.4,
+                                      color: Color(0xFF8A9299),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ] else ...[
+                            const Text(
+                              '6-digit OTP',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 9),
 
-                          Center(
-                            child: TextButton(
-                              onPressed: _isVerifying
-                                  ? null
-                                  : _changeMobileNumber,
-                              child: const Text(
-                                'Change mobile number',
-                                style: TextStyle(
-                                  color: Colors.black54,
+                            TextField(
+                              controller: _otpController,
+                              keyboardType: TextInputType.number,
+                              maxLength: 6,
+                              autofocus: true,
+                              decoration: InputDecoration(
+                                hintText: 'Enter OTP',
+                                counterText: '',
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline,
+                                  color: primaryColor,
+                                ),
+                                filled: true,
+                                fillColor: backgroundColor,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 17,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                    color: primaryColor,
+                                    width: 1.5,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
 
-                        if (_errorMessage.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.red.withValues(alpha: 0.07),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              _errorMessage,
-                              style: const TextStyle(
-                                color: Colors.red,
-                                fontSize: 13,
+                            const SizedBox(height: 20),
+
+                            SizedBox(
+                              height: 54,
+                              child: ElevatedButton(
+                                onPressed: _isVerifying ? null : _verifyOtp,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: primaryColor,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: _isVerifying
+                                    ? const SizedBox(
+                                        height: 22,
+                                        width: 22,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Text(
+                                        'Verify OTP',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                               ),
                             ),
-                          ),
+
+                            const SizedBox(height: 20),
+
+                            Center(
+                              child: _resendSeconds > 0
+                                  ? Text(
+                                      'Resend OTP in $_resendSeconds seconds',
+                                      style: const TextStyle(
+                                        color: Colors.black54,
+                                        fontSize: 13,
+                                      ),
+                                    )
+                                  : TextButton(
+                                      onPressed: _isResending
+                                          ? null
+                                          : () => _sendOtp(resend: true),
+                                      child: _isResending
+                                          ? const Text('Sending...')
+                                          : const Text(
+                                              'Resend OTP',
+                                              style: TextStyle(
+                                                color: primaryColor,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                    ),
+                            ),
+
+                            Center(
+                              child: TextButton(
+                                onPressed: _isVerifying
+                                    ? null
+                                    : _changeMobileNumber,
+                                child: const Text(
+                                  'Change mobile number',
+                                  style: TextStyle(color: Colors.black54),
+                                ),
+                              ),
+                            ),
+                          ],
+
+                          if (_errorMessage.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.red.withValues(alpha: 0.07),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                _errorMessage,
+                                style: const TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
                       ),
                     ),
                   ),
