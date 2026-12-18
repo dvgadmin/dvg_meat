@@ -35,34 +35,40 @@ class _BannerSliderState extends State<BannerSlider> {
   }
 
   Future<void> loadBanners() async {
+    final temp = <String>[];
+
     try {
       final result =
           await FirebaseStorage.instance.ref("Banner").listAll();
 
-      List<String> temp = [];
-
       for (var item in result.items) {
         temp.add(await item.getDownloadURL());
       }
-
-      if (!mounted) return;
-
-      setState(() {
-        banners = temp;
-        loading = false;
-      });
-
-      if (banners.isNotEmpty) {
-        startAutoScroll();
-      }
     } catch (e) {
       debugPrint(e.toString());
+    }
 
-      if (!mounted) return;
+    if (temp.isEmpty) {
+      try {
+        temp.add(
+          await FirebaseStorage.instance
+              .ref('Banner/dvg_login_background.png.png')
+              .getDownloadURL(),
+        );
+      } catch (e) {
+        debugPrint(e.toString());
+      }
+    }
 
-      setState(() {
-        loading = false;
-      });
+    if (!mounted) return;
+
+    setState(() {
+      banners = temp;
+      loading = false;
+    });
+
+    if (banners.isNotEmpty) {
+      startAutoScroll();
     }
   }
 
@@ -127,6 +133,17 @@ class _BannerSliderState extends State<BannerSlider> {
               child: Image.network(
                 banners[index],
                 fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) => Container(
+                  color: Colors.grey.shade300,
+                  alignment: Alignment.center,
+                  child: const Text('Banner unavailable'),
+                ),
               ),
             ),
           );
