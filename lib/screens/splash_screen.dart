@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import 'home_page.dart';
@@ -14,28 +13,66 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
+  static const double _sceneWidth = 1672;
+  static const double _sceneHeight = 942;
+  static const String _logoAsset =
+      'assets/images/dvg-nexora-logo-transparent.png';
+  final bool _keepSplashVisibleForTesting = false;
+
   late final AnimationController _controller;
-  late final Animation<double> _fadeAnimation;
-  late final Animation<double> _scaleAnimation;
+  late final Animation<double> _basketOpacity;
+  late final Animation<double> _basketScale;
+  late final Animation<double> _basketOffset;
+  late final Animation<double> _dvgOpacity;
+  late final Animation<double> _dvgOffset;
+  late final Animation<double> _leafOpacity;
+  late final Animation<double> _leafOffset;
+  late final Animation<double> _leafRotation;
+  late final Animation<double> _bikeOffset;
+  late final Animation<double> _nexoraOpacity;
+  late final Animation<double> _nexoraOffset;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 3900),
     );
-    _fadeAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOut,
-    );
-    _scaleAnimation = Tween<double>(
-      begin: 0.84,
-      end: 1,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
+    _basketOpacity = _opacity(0.04, 0.21);
+    _basketScale = _tween(0.88, 1, 0.04, 0.21, Curves.easeOutBack);
+    _basketOffset = _tween(28, 0, 0.04, 0.21, Curves.easeOutCubic);
+    _dvgOpacity = _opacity(0.21, 0.40);
+    _dvgOffset = _tween(-18, 0, 0.21, 0.40, Curves.easeOutCubic);
+    _leafOpacity = _opacity(0.42, 0.61);
+    _leafOffset = _tween(135, 0, 0.42, 0.61, Curves.easeOutCubic);
+    _leafRotation = _tween(0.21, 0, 0.42, 0.61, Curves.easeOutCubic);
+    _bikeOffset = _tween(-1600, 120, 0.40, 0.85, Curves.easeOutCubic);
+    _nexoraOpacity = _opacity(0.81, 1);
+    _nexoraOffset = _tween(12, 0, 0.81, 1, Curves.easeOutCubic);
     _controller.forward();
-    unawaited(_openNextScreen());
+    if (!_keepSplashVisibleForTesting) {
+      unawaited(_openNextScreen());
+    }
   }
+
+  Animation<double> _opacity(double start, double end) => CurvedAnimation(
+    parent: _controller,
+    curve: Interval(start, end, curve: Curves.easeOut),
+  );
+
+  Animation<double> _tween(
+    double begin,
+    double end,
+    double start,
+    double finish,
+    Curve curve,
+  ) => Tween<double>(begin: begin, end: end).animate(
+    CurvedAnimation(
+      parent: _controller,
+      curve: Interval(start, finish, curve: curve),
+    ),
+  );
 
   @override
   void dispose() {
@@ -44,7 +81,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _openNextScreen() async {
-    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    await Future<void>.delayed(const Duration(milliseconds: 6000));
     if (!mounted) return;
 
     final navigator = Navigator.of(context);
@@ -69,145 +106,238 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        color: Colors.transparent,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned(
-              top: -95,
-              right: -55,
-              child: Container(
-                width: 230,
-                height: 230,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.10),
-                    width: 42,
-                  ),
-                ),
+  Widget _logoLayer({
+    required CustomClipper<Path> clipper,
+    required Animation<double> opacity,
+    required Alignment transformAlignment,
+    Animation<double>? horizontalOffset,
+    Animation<double>? verticalOffset,
+    Animation<double>? scale,
+    Animation<double>? rotation,
+  }) {
+    return Positioned.fill(
+      child: ClipPath(
+        clipper: clipper,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) => Opacity(
+            opacity: opacity.value,
+            child: Transform.translate(
+              offset: Offset(
+                horizontalOffset?.value ?? 0,
+                verticalOffset?.value ?? 0,
               ),
-            ),
-            Positioned(
-              left: -75,
-              bottom: -50,
-              child: Container(
-                width: 190,
-                height: 190,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.06),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-            Positioned(
-              top: 115,
-              left: -18,
               child: Transform.rotate(
-                angle: -0.25,
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    color: Colors.white.withValues(alpha: 0.08),
-                  ),
+                angle: rotation?.value ?? 0,
+                alignment: transformAlignment,
+                child: Transform.scale(
+                  scale: scale?.value ?? 1,
+                  alignment: transformAlignment,
+                  child: child,
                 ),
               ),
             ),
-            SafeArea(
-              child: Center(
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 150,
-                          height: 150,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Colors.white, Color(0xFFEAF6EF)],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(
-                                  0xFF063C27,
-                                ).withValues(alpha: 0.35),
-                                blurRadius: 35,
-                                offset: const Offset(0, 16),
-                              ),
-                            ],
-                          ),
-                          child: const Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Icon(
-                                Icons.set_meal_rounded,
-                                size: 76,
-                                color: Color(0xFF198754),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        const Text(
-                          'DVG MEAT',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 4,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          height: 3,
-                          width: 54,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFC857),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Freshness delivered',
-                          style: TextStyle(
-                            color: Color(0xFFEAF6EF),
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                        const SizedBox(height: 42),
-                        const SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
+          child: Image.asset(
+            _logoAsset,
+            width: _sceneWidth,
+            height: _sceneHeight,
+            fit: BoxFit.fill,
+          ),
         ),
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF063B24),
+      body: Center(
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(
+            width: _sceneWidth,
+            height: _sceneHeight,
+            child: Stack(
+              children: [
+                _logoLayer(
+                  clipper: _BasketClipper(),
+                  opacity: _basketOpacity,
+                  transformAlignment: const Alignment(-0.53, -0.09),
+                  verticalOffset: _basketOffset,
+                  scale: _basketScale,
+                ),
+                _logoLayer(
+                  clipper: _DvgClipper(),
+                  opacity: _dvgOpacity,
+                  transformAlignment: const Alignment(-0.02, -0.09),
+                  horizontalOffset: _dvgOffset,
+                ),
+                _logoLayer(
+                  clipper: _LeafClipper(),
+                  opacity: _leafOpacity,
+                  transformAlignment: const Alignment(0.21, -0.27),
+                  horizontalOffset: _leafOffset,
+                  rotation: _leafRotation,
+                ),
+                Positioned.fill(
+                  child: AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(_bikeOffset.value, 0),
+                      child: child,
+                    ),
+                    child: CustomPaint(painter: _DeliveryBikePainter()),
+                  ),
+                ),
+                _logoLayer(
+                  clipper: _NexoraClipper(),
+                  opacity: _nexoraOpacity,
+                  transformAlignment: const Alignment(0, 0.32),
+                  verticalOffset: _nexoraOffset,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BasketClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => Path()
+    ..addRect(Rect.fromLTWH(250, 285, 285, 290));
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _DvgClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final path = Path()..fillType = PathFillType.evenOdd;
+    path.addRect(const Rect.fromLTRB(535, 285, 1340, 575));
+    path.addPath(_leafPath(), Offset.zero);
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _LeafClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => _leafPath();
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _NexoraClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => Path()
+    ..addRect(Rect.fromLTWH(245, 582, 1190, 78));
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+Path _leafPath() => Path()
+  ..moveTo(920, 420)
+  ..cubicTo(932, 363, 970, 293, 1025, 272)
+  ..cubicTo(1048, 263, 1075, 260, 1102, 264)
+  ..cubicTo(1090, 326, 1058, 375, 1013, 402)
+  ..cubicTo(985, 418, 951, 424, 920, 420)
+  ..close();
+
+class _DeliveryBikePainter extends CustomPainter {
+  static const Color _lime = Color(0xFFC6EE2D);
+  static const Color _cream = Color(0xFFF6F0DC);
+  static const Color _green = Color(0xFF073B25);
+  static const Color _coral = Color(0xFFF06D59);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()..style = PaintingStyle.fill;
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    fill.color = _lime;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(1400, 411, 78, 58),
+        const Radius.circular(8),
+      ),
+      fill,
+    );
+    stroke
+      ..color = _green
+      ..strokeWidth = 5;
+    canvas.drawLine(const Offset(1412, 425), const Offset(1466, 425), stroke);
+    canvas.drawLine(const Offset(1412, 435), const Offset(1454, 435), stroke);
+    stroke
+      ..color = _cream
+      ..strokeWidth = 7;
+    canvas.drawLine(const Offset(1395, 470), const Offset(1485, 470), stroke);
+
+    fill.color = _green;
+    for (final center in [const Offset(1398, 522), const Offset(1512, 522)]) {
+      stroke
+        ..color = _cream
+        ..strokeWidth = 7;
+      canvas.drawCircle(center, 25, fill);
+      canvas.drawCircle(center, 25, stroke);
+      fill.color = _lime;
+      canvas.drawCircle(center, 7, fill);
+      fill.color = _green;
+    }
+
+    final frame = Path()
+      ..moveTo(1398, 511)
+      ..lineTo(1423, 482)
+      ..lineTo(1472, 482)
+      ..lineTo(1496, 511)
+      ..lineTo(1450, 511)
+      ..lineTo(1421, 498)
+      ..lineTo(1404, 511)
+      ..moveTo(1467, 482)
+      ..lineTo(1492, 453)
+      ..lineTo(1512, 454)
+      ..moveTo(1482, 452)
+      ..lineTo(1515, 452)
+      ..moveTo(1482, 457)
+      ..lineTo(1462, 483)
+      ..moveTo(1490, 457)
+      ..lineTo(1510, 489);
+    stroke
+      ..color = _lime
+      ..strokeWidth = 10;
+    canvas.drawPath(frame, stroke);
+
+    fill.color = _cream;
+    canvas.drawPath(
+      Path()
+        ..moveTo(1424, 480)
+        ..lineTo(1462, 480)
+        ..lineTo(1477, 493)
+        ..lineTo(1439, 493)
+        ..close(),
+      fill,
+    );
+    fill.color = _coral;
+    canvas.drawCircle(const Offset(1495, 440), 14, fill);
+    stroke
+      ..color = _coral
+      ..strokeWidth = 6;
+    canvas.drawLine(const Offset(1347, 466), const Offset(1375, 466), stroke);
+    canvas.drawLine(const Offset(1335, 482), const Offset(1360, 482), stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

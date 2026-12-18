@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:phone_hint_android/phone_hint_android.dart';
 
 class MobileLoginScreen extends StatefulWidget {
   /// Called after Firebase successfully verifies the OTP.
@@ -25,6 +28,8 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
 
   bool _otpSent = false;
   bool _isLoading = false;
+  bool _isFetchingPhoneNumber = false;
+  bool _phoneHintAttempted = false;
   bool _isVerifying = false;
   bool _isResending = false;
 
@@ -39,6 +44,54 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   @override
   void initState() {
     super.initState();
+  }
+
+  Future<void> _fetchPhoneNumber() async {
+    if (_isFetchingPhoneNumber) return;
+
+    _phoneHintAttempted = true;
+    setState(() {
+      _isFetchingPhoneNumber = true;
+      _errorMessage = '';
+    });
+
+    try {
+      final phoneNumber = await PhoneHintAndroid().getPhoneNumber();
+      if (!mounted || phoneNumber == null) return;
+
+      var digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
+      if (digits.length == 12 && digits.startsWith('91')) {
+        digits = digits.substring(2);
+      } else if (digits.length == 11 && digits.startsWith('0')) {
+        digits = digits.substring(1);
+      }
+
+      if (!RegExp(r'^[6-9]\d{9}$').hasMatch(digits)) {
+        _showError(
+          'Could not read a valid Indian mobile number. Enter it manually.',
+        );
+        return;
+      }
+
+      setState(() {
+        _mobileController.value = TextEditingValue(
+          text: digits,
+          selection: TextSelection.collapsed(offset: digits.length),
+        );
+      });
+    } on PlatformException catch (error) {
+      if (error.code != 'PHONE_HINT_FAILURE') {
+        _showError('Could not fetch a number. Please enter it manually.');
+      }
+    } catch (error) {
+      _showError('Could not fetch a number. Please enter it manually.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isFetchingPhoneNumber = false;
+        });
+      }
+    }
   }
 
   String get _fullMobileNumber {
@@ -329,6 +382,14 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                                     keyboardType: TextInputType.phone,
                                     maxLength: 10,
                                     enabled: !_isLoading,
+                                    onTap: () {
+                                      if (defaultTargetPlatform ==
+                                              TargetPlatform.android &&
+                                          _mobileController.text.isEmpty &&
+                                          !_phoneHintAttempted) {
+                                        unawaited(_fetchPhoneNumber());
+                                      }
+                                    },
                                     onChanged: (_) {
                                       if (_errorMessage.isNotEmpty) {
                                         setState(() {

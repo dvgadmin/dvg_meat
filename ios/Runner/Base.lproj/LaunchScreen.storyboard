@@ -17,7 +17,7 @@
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
                         </subviews>
-                        <color key="backgroundColor" red="0.098" green="0.529" blue="0.329" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <color key="backgroundColor" red="0.0235" green="0.2314" blue="0.1412" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                         </constraints>
                     </view>
