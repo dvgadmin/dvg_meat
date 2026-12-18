@@ -23,8 +23,7 @@ class _RecommendationSectionState
     extends State<RecommendationSection> {
   final RecommendationService _service =
       RecommendationService();
-late final ScrollController _scrollController;
-Timer? _autoScrollTimer;
+
   List<ProductModel> recommendations = [];
 
   bool isLoading = true;
@@ -32,8 +31,7 @@ Timer? _autoScrollTimer;
   @override
   void initState() {
     super.initState();
-     _scrollController = ScrollController();
-  //  loadRecommendations();
+    loadRecommendations();
   }
 
 @override
@@ -50,93 +48,40 @@ void didUpdateWidget(covariant RecommendationSection oldWidget) {
       recommendations.clear();
     });
 
-   // loadRecommendations();
+    loadRecommendations();
   }
 }
 
-//   Future<void> loadRecommendations() async {
-//   try {
-//     print("==================================");
-//     print("Loading Recommendations...");
-//     print("Product Id : ${widget.productId}");
+  Future<void> loadRecommendations() async {
+  try {
+    print("==================================");
+    print("Loading Recommendations...");
+    print("Product Id : ${widget.productId}");
 
-//     final data =
-//         await _service.getRecommendations(widget.productId);
+    final data =
+        await _service.getRecommendations(widget.productId);
 
-//     print("Recommendation Count : ${data.length}");
+    print("Recommendation Count : ${data.length}");
 
-//     for (var item in data) {
-//       print(item.nameEn);
-//     }
+    for (var item in data) {
+      print(item.nameEn);
+    }
 
-//     if (mounted) {
-//       setState(() {
-//         recommendations = data;
-//         isLoading = false;
-//       });
-//       _startAutoScroll();
-//     }
-//   } catch (e) {
-//     print("Recommendation Error : $e");
+    if (mounted) {
+      setState(() {
+        recommendations = data;
+        isLoading = false;
+      });
+    }
+  } catch (e) {
+    print("Recommendation Error : $e");
 
-//     if (mounted) {
-//       setState(() {
-//         isLoading = false;
-//       });
-//     }
-//   }
-// }
-
-void _startAutoScroll() {
-  _autoScrollTimer?.cancel();
-
-  if (recommendations.length <= 1) return;
-
-  _autoScrollTimer = Timer.periodic(
-    const Duration(seconds: 2),
-    (_) async {
-      if (!_scrollController.hasClients) return;
-
-      const itemWidth = 102.0;
-
-      final max = _scrollController.position.maxScrollExtent;
-      final current = _scrollController.offset;
-
-      if (current + itemWidth >= max) {
-        // Move to the last position
-        await _scrollController.animateTo(
-          max,
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeInOut,
-        );
-
-        // Wait on the last item
-        await Future.delayed(const Duration(seconds: 2));
-
-        if (!_scrollController.hasClients) return;
-
-        // Smoothly return to the first item
-        await _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 700),
-          curve: Curves.easeInOut,
-        );
-      } else {
-        await _scrollController.animateTo(
-          current + itemWidth,
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeInOut,
-        );
-      }
-    },
-  );
-}
-
-@override
-void dispose() {
-  _autoScrollTimer?.cancel();
-  _scrollController.dispose();
-  super.dispose();
+    if (mounted) {
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
 }
 
   @override
@@ -176,7 +121,6 @@ void dispose() {
           SizedBox(
             height: 90,
             child: ListView.separated(
-              controller: _scrollController,
               scrollDirection: Axis.horizontal,
               itemCount: recommendations.length,
               separatorBuilder: (_, _) =>

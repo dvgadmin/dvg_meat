@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'home_page.dart';
@@ -90,6 +91,10 @@ class _SplashScreenState extends State<SplashScreen>
         pageBuilder: (context, animation, secondaryAnimation) =>
             MobileLoginScreen(
               onVerified: (mobileNumber) async {
+                debugPrint('OTP verified; opening home for $mobileNumber');
+
+                // navigator belongs to the app Navigator and remains valid after
+                // SplashScreen is replaced by MobileLoginScreen.
                 navigator.pushAndRemoveUntil(
                   MaterialPageRoute<void>(
                     builder: (_) => HomePage(mobileNumber: mobileNumber),

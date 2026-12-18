@@ -194,9 +194,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         ),
         (_) => false,
       );
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Customer registration failed: $error');
       if (mounted) {
-        setState(() => _error = 'Registration failed. Please try again.');
+        setState(() {
+          _error = 'Registration failed: ${error.toString()}';
+        });
       }
     } finally {
       if (mounted) setState(() => _saving = false);

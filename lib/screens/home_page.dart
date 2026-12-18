@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../widgets/banner_slider.dart';
 import '../widgets/category_section.dart';
@@ -19,6 +20,17 @@ class _HomePageState extends State<HomePage> {
 
   /// en / ta
   String selectedLanguage = "en";
+
+  String customerName = '';
+
+  String get _customerId =>
+      widget.mobileNumber.replaceFirst(RegExp(r'^\+91'), '');
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> get _customerStream =>
+      FirebaseFirestore.instance
+          .collection('CustomerDetails')
+          .doc(_customerId)
+          .snapshots();
 
   @override
   void initState() {
@@ -44,6 +56,20 @@ class _HomePageState extends State<HomePage> {
         );
       });
     }
+
+    _loadCustomerName();
+  }
+
+  Future<void> _loadCustomerName() async {
+    final doc = await FirebaseFirestore.instance
+        .collection('customers')
+        .doc(widget.mobileNumber)
+        .get();
+    if (doc.exists) {
+      setState(() {
+        customerName = doc.data()?['name'] ?? '';
+      });
+    }
   }
 
   @override
@@ -52,7 +78,15 @@ class _HomePageState extends State<HomePage> {
       backgroundColor: Colors.transparent,
       extendBody: true,
       appBar: AppBar(
-        title: const Text('DVG Meat'),
+        title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: _customerStream,
+          builder: (context, snapshot) {
+            final data = snapshot.data?.data();
+            final name = data?['Name']?.toString().trim();
+            final displayName = name?.isNotEmpty == true ? name! : 'Customer';
+            return Text('Welcome, $displayName');
+          },
+        ),
         backgroundColor: Colors.transparent,
         foregroundColor: const Color(0xFF30363B),
         elevation: 0,
@@ -89,51 +123,68 @@ class _HomePageState extends State<HomePage> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              /// Search + Language
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        decoration: InputDecoration(
-                          hintText: selectedLanguage == "en"
-                              ? "Search"
-                              : "தேடுக",
-                          prefixIcon: const Icon(Icons.search),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+              StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                stream: _customerStream,
+                builder: (context, snapshot) {
+                  final data = snapshot.data?.data();
+                  final name = data?['Name']?.toString().trim();
+                  final displayName = name?.isNotEmpty == true ? name! : 'Customer';
+
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.green.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.green.withValues(alpha: 0.18),
                         ),
                       ),
+                      child: Row(
+                        children: [
+                          const CircleAvatar(
+                            radius: 22,
+                            backgroundColor: Color(0xFF198754),
+                            child: Icon(
+                              Icons.person_outline,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Welcome, $displayName',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF30363B),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                const Text(
+                                  'DVG Meat • Fresh Orders',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF198754),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-
-                    const SizedBox(width: 10),
-
-                    ToggleButtons(
-                      borderRadius: BorderRadius.circular(10),
-                      isSelected: [
-                        selectedLanguage == "en",
-                        selectedLanguage == "ta",
-                      ],
-                      onPressed: (index) {
-                        setState(() {
-                          selectedLanguage = index == 0 ? "en" : "ta";
-                        });
-                      },
-                      children: const [
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Text("EN"),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Text("தமிழ்"),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
 
               const SizedBox(height: 10),
@@ -164,7 +215,7 @@ class _HomePageState extends State<HomePage> {
               CategorySection(
                 //                language: selectedLanguage,
                 onCategorySelected: (category) {
-                  print("Selected Category = $category");
+                  debugPrint("Selected Category = $category");
                   setState(() {
                     selectedCategory = category;
                   });

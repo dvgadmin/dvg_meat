@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ class MobileLoginScreen extends StatefulWidget {
 class _MobileLoginScreenState extends State<MobileLoginScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
+  final TextEditingController _nameController = TextEditingController();
   final TextEditingController _mobileController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
 
@@ -102,6 +104,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _nameController.dispose();
     _mobileController.dispose();
     _otpController.dispose();
     super.dispose();
@@ -141,8 +144,39 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
     });
   }
 
+  Future<void> _saveCustomerName(String mobileNumber) async {
+    try {
+      final name = _nameController.text.trim();
+      final customerId = mobileNumber.replaceFirst(RegExp(r'^\+91'), '');
+      final user = _auth.currentUser;
+      final customerRef = FirebaseFirestore.instance
+          .collection('CustomerDetails')
+          .doc(customerId);
+
+      final snapshot = await customerRef.get();
+      final data = <String, dynamic>{
+        'Name': name,
+        'uid': user?.uid,
+      };
+
+      if (!snapshot.exists) {
+        data['createdAt'] = FieldValue.serverTimestamp();
+      }
+
+      await customerRef.set(data, SetOptions(merge: true));
+    } catch (error) {
+      debugPrint('Post-login profile save failed: $error');
+    }
+  }
+
   Future<void> _sendOtp({bool resend = false}) async {
+    final name = _nameController.text.trim();
     final mobile = _mobileController.text.trim();
+
+    if (name.isEmpty) {
+      _showError('Please enter your name.');
+      return;
+    }
 
     if (!RegExp(r'^[6-9]\d{9}$').hasMatch(mobile)) {
       _showError('Please enter a valid 10-digit Indian mobile number.');
@@ -167,6 +201,8 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
 
             if (result.user != null && mounted) {
               await widget.onVerified(_fullMobileNumber);
+
+              unawaited(_saveCustomerName(_fullMobileNumber));
             }
           } on FirebaseAuthException catch (e) {
             _showError(e.message ?? 'Automatic verification failed.');
@@ -227,6 +263,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
     });
 
     try {
+      debugPrint('Verifying OTP for $_fullMobileNumber');
       final credential = PhoneAuthProvider.credential(
         verificationId: _verificationId!,
         smsCode: otp,
@@ -239,11 +276,14 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
         return;
       }
 
+      debugPrint('OTP verification succeeded: ${result.user!.uid}');
       if (!mounted) return;
 
-      // The parent decides whether to open Registration or Home.
+      // Navigate immediately; profile saving must not block the Home page.
       await widget.onVerified(_fullMobileNumber);
+      unawaited(_saveCustomerName(_fullMobileNumber));
     } on FirebaseAuthException catch (e) {
+      debugPrint('OTP FirebaseAuthException: ${e.code} ${e.message}');
       if (e.code == 'invalid-verification-code') {
         _showError('Incorrect OTP. Please check and try again.');
       } else if (e.code == 'session-expired') {
@@ -252,7 +292,8 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
         _showError(e.message ?? 'OTP verification failed.');
       }
     } catch (e) {
-      _showError('Unable to complete login. Please try again.');
+      debugPrint('OTP callback failed: $e');
+      _showError('Unable to complete login: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -345,6 +386,45 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                           const SizedBox(height: 20),
 
                           if (!_otpSent) ...[
+                            TextField(
+                              controller: _nameController,
+                              textCapitalization: TextCapitalization.words,
+                              enabled: !_isLoading,
+                              decoration: InputDecoration(
+                                labelText: 'Name *',
+                                hintText: 'Enter your name',
+                                prefixIcon: const Icon(
+                                  Icons.person_outline,
+                                  color: primaryColor,
+                                ),
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(11),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFD9DEE3),
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(11),
+                                  borderSide: const BorderSide(
+                                    color: primaryColor,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                              onChanged: (_) {
+                                if (_errorMessage.isNotEmpty) {
+                                  setState(() {
+                                    _errorMessage = '';
+                                  });
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 12),
                             Row(
                               children: [
                                 Container(
