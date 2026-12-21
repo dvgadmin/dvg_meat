@@ -10,9 +10,19 @@ import 'package:phone_hint_android/phone_hint_android.dart';
 class MobileLoginScreen extends StatefulWidget {
   /// Called after Firebase successfully verifies the OTP.
   /// Use this callback to check the customer profile and navigate accordingly.
-  final Future<void> Function(String mobileNumber) onVerified;
+  final Future<void> Function(
+    String mobileNumber,
+    String customerName,
+    bool isNewCustomer,
+  )
+  onVerified;
+  final bool resumeAuthenticatedSession;
 
-  const MobileLoginScreen({super.key, required this.onVerified});
+  const MobileLoginScreen({
+    super.key,
+    required this.onVerified,
+    this.resumeAuthenticatedSession = false,
+  });
 
   @override
   State<MobileLoginScreen> createState() => _MobileLoginScreenState();
@@ -29,11 +39,14 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   int? _resendToken;
 
   bool _otpSent = false;
+  bool _needsName = false;
   bool _isLoading = false;
   bool _isFetchingPhoneNumber = false;
   bool _phoneHintAttempted = false;
   bool _isVerifying = false;
   bool _isResending = false;
+  bool _completionInProgress = false;
+  bool _phoneVerified = false;
 
   int _resendSeconds = 30;
   Timer? _timer;
@@ -46,6 +59,13 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.resumeAuthenticatedSession) {
+      _otpSent = true;
+      _phoneVerified = true;
+      _mobileController.text = (_auth.currentUser?.phoneNumber ?? '')
+          .replaceFirst(RegExp(r'^\+91'), '');
+      WidgetsBinding.instance.addPostFrameCallback((_) => _completeSignIn());
+    }
   }
 
   Future<void> _fetchPhoneNumber() async {
@@ -101,6 +121,9 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
     return '+91$mobile';
   }
 
+  String _customerIdFor(String mobileNumber) =>
+      mobileNumber.replaceFirst(RegExp(r'^\+91'), '');
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -144,39 +167,61 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
     });
   }
 
-  Future<void> _saveCustomerName(String mobileNumber) async {
-    try {
-      final name = _nameController.text.trim();
-      final customerId = mobileNumber.replaceFirst(RegExp(r'^\+91'), '');
-      final user = _auth.currentUser;
-      final customerRef = FirebaseFirestore.instance
-          .collection('CustomerDetails')
-          .doc(customerId);
+  Future<(String?, bool)> _resolveCustomerProfile(String mobileNumber) async {
+    final customerRef = FirebaseFirestore.instance
+        .collection('CustomerDetails')
+        .doc(_customerIdFor(mobileNumber));
+    final enteredName = _nameController.text.trim();
+    final user = _auth.currentUser;
 
-      final snapshot = await customerRef.get();
-      final data = <String, dynamic>{
-        'Name': name,
-        'uid': user?.uid,
-      };
-
-      if (!snapshot.exists) {
-        data['createdAt'] = FieldValue.serverTimestamp();
+    return FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(customerRef);
+      if (snapshot.exists) {
+        final savedName = snapshot.data()?['Name']?.toString().trim() ?? '';
+        return (savedName.isEmpty ? 'Customer' : savedName, false);
+      }
+      if (enteredName.isEmpty) {
+        return (null, true);
       }
 
-      await customerRef.set(data, SetOptions(merge: true));
+      transaction.set(customerRef, {
+        'Name': enteredName,
+        'MobileNumber': mobileNumber,
+        'uid': user?.uid,
+        'profileCompleted': true,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return (enteredName, true);
+    });
+  }
+
+  Future<void> _completeSignIn() async {
+    if (_completionInProgress) return;
+    _completionInProgress = true;
+    try {
+      final (customerName, isNewCustomer) = await _resolveCustomerProfile(
+        _fullMobileNumber,
+      );
+      if (!mounted) return;
+      if (customerName == null) {
+        setState(() => _needsName = true);
+        _completionInProgress = false;
+        return;
+      }
+      await widget.onVerified(_fullMobileNumber, customerName, isNewCustomer);
     } catch (error) {
-      debugPrint('Post-login profile save failed: $error');
+      _completionInProgress = false;
+      _phoneVerified = true;
+      _showError(
+        error is StateError
+            ? error.message
+            : 'Unable to load your profile. Please try again.',
+      );
     }
   }
 
   Future<void> _sendOtp({bool resend = false}) async {
-    final name = _nameController.text.trim();
     final mobile = _mobileController.text.trim();
-
-    if (name.isEmpty) {
-      _showError('Please enter your name.');
-      return;
-    }
 
     if (!RegExp(r'^[6-9]\d{9}$').hasMatch(mobile)) {
       _showError('Please enter a valid 10-digit Indian mobile number.');
@@ -198,11 +243,9 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
         verificationCompleted: (PhoneAuthCredential credential) async {
           try {
             final result = await _auth.signInWithCredential(credential);
-
             if (result.user != null && mounted) {
-              await widget.onVerified(_fullMobileNumber);
-
-              unawaited(_saveCustomerName(_fullMobileNumber));
+              setState(() => _phoneVerified = true);
+              await _completeSignIn();
             }
           } on FirebaseAuthException catch (e) {
             _showError(e.message ?? 'Automatic verification failed.');
@@ -279,9 +322,8 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
       debugPrint('OTP verification succeeded: ${result.user!.uid}');
       if (!mounted) return;
 
-      // Navigate immediately; profile saving must not block the Home page.
-      await widget.onVerified(_fullMobileNumber);
-      unawaited(_saveCustomerName(_fullMobileNumber));
+      setState(() => _phoneVerified = true);
+      await _completeSignIn();
     } on FirebaseAuthException catch (e) {
       debugPrint('OTP FirebaseAuthException: ${e.code} ${e.message}');
       if (e.code == 'invalid-verification-code') {
@@ -308,6 +350,8 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
 
     setState(() {
       _otpSent = false;
+      _needsName = false;
+      _phoneVerified = false;
       _verificationId = null;
       _resendToken = null;
       _otpController.clear();
@@ -344,7 +388,25 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (_otpSent) ...[
+                          if (_needsName) ...[
+                            const Text(
+                              'Complete your profile',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF3F454B),
+                              ),
+                            ),
+                          ] else if (_phoneVerified) ...[
+                            const Text(
+                              'Your account',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF3F454B),
+                              ),
+                            ),
+                          ] else if (_otpSent) ...[
                             const Text(
                               'Verify your number',
                               style: TextStyle(
@@ -374,7 +436,11 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                           ],
                           const SizedBox(height: 7),
                           Text(
-                            _otpSent
+                            _needsName
+                                ? 'Add your name to finish setting up your account.'
+                                : _phoneVerified
+                                ? 'Your number is verified. Loading your profile...'
+                                : _otpSent
                                 ? 'Enter the 6-digit OTP sent to $_fullMobileNumber'
                                 : 'Fresh Meat. Clean & Safe. Delivered to Your Doorstep.',
                             style: const TextStyle(
@@ -391,7 +457,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                               textCapitalization: TextCapitalization.words,
                               enabled: !_isLoading,
                               decoration: InputDecoration(
-                                labelText: 'Name *',
+                                labelText: 'Name (new customers)',
                                 hintText: 'Enter your name',
                                 prefixIcon: const Icon(
                                   Icons.person_outline,
@@ -401,6 +467,9 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                                 fillColor: Colors.white,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(11),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFD9DEE3),
+                                  ),
                                 ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(11),
@@ -418,13 +487,11 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                               ),
                               onChanged: (_) {
                                 if (_errorMessage.isNotEmpty) {
-                                  setState(() {
-                                    _errorMessage = '';
-                                  });
+                                  setState(() => _errorMessage = '');
                                 }
                               },
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             Row(
                               children: [
                                 Container(
@@ -472,9 +539,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                                     },
                                     onChanged: (_) {
                                       if (_errorMessage.isNotEmpty) {
-                                        setState(() {
-                                          _errorMessage = '';
-                                        });
+                                        setState(() => _errorMessage = '');
                                       }
                                     },
                                     decoration: InputDecoration(
@@ -608,117 +673,209 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                               ],
                             ),
                           ] else ...[
-                            const Text(
-                              '6-digit OTP',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                              ),
-                            ),
-                            const SizedBox(height: 9),
-
-                            TextField(
-                              controller: _otpController,
-                              keyboardType: TextInputType.number,
-                              maxLength: 6,
-                              autofocus: true,
-                              decoration: InputDecoration(
-                                hintText: 'Enter OTP',
-                                counterText: '',
-                                prefixIcon: const Icon(
-                                  Icons.lock_outline,
-                                  color: primaryColor,
-                                ),
-                                filled: true,
-                                fillColor: backgroundColor,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 17,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
+                            if (_phoneVerified && !_needsName) ...[
+                              if (_completionInProgress)
+                                const Center(
+                                  child: CircularProgressIndicator(
                                     color: primaryColor,
-                                    width: 1.5,
+                                  ),
+                                )
+                              else
+                                SizedBox(
+                                  height: 54,
+                                  child: ElevatedButton(
+                                    onPressed: _completeSignIn,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: primaryColor,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    child: const Text('Retry profile loading'),
+                                  ),
+                                ),
+                            ],
+                            if (_needsName) ...[
+                              TextField(
+                                controller: _nameController,
+                                textCapitalization: TextCapitalization.words,
+                                enabled: !_isVerifying,
+                                decoration: InputDecoration(
+                                  labelText: 'Name *',
+                                  hintText: 'Enter your name',
+                                  prefixIcon: const Icon(
+                                    Icons.person_outline,
+                                    color: primaryColor,
+                                  ),
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(11),
+                                    borderSide: const BorderSide(
+                                      color: primaryColor,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                                onChanged: (_) {
+                                  if (_errorMessage.isNotEmpty) {
+                                    setState(() => _errorMessage = '');
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                height: 54,
+                                child: ElevatedButton(
+                                  onPressed: _isVerifying
+                                      ? null
+                                      : () {
+                                          if (_nameController.text
+                                              .trim()
+                                              .isEmpty) {
+                                            _showError(
+                                              'Please enter your name.',
+                                            );
+                                          } else {
+                                            _completeSignIn();
+                                          }
+                                        },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: primaryColor,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Continue',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                            ],
+                            if (!_needsName && !_phoneVerified) ...[
+                              const Text(
+                                '6-digit OTP',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 9),
 
-                            const SizedBox(height: 20),
-
-                            SizedBox(
-                              height: 54,
-                              child: ElevatedButton(
-                                onPressed: _isVerifying ? null : _verifyOtp,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: primaryColor,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
+                              TextField(
+                                controller: _otpController,
+                                keyboardType: TextInputType.number,
+                                maxLength: 6,
+                                autofocus: true,
+                                decoration: InputDecoration(
+                                  hintText: 'Enter OTP',
+                                  counterText: '',
+                                  prefixIcon: const Icon(
+                                    Icons.lock_outline,
+                                    color: primaryColor,
+                                  ),
+                                  filled: true,
+                                  fillColor: backgroundColor,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 17,
+                                  ),
+                                  border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(
+                                      color: primaryColor,
+                                      width: 1.5,
+                                    ),
+                                  ),
                                 ),
-                                child: _isVerifying
-                                    ? const SizedBox(
-                                        height: 22,
-                                        width: 22,
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2,
+                              ),
+
+                              const SizedBox(height: 20),
+
+                              SizedBox(
+                                height: 54,
+                                child: ElevatedButton(
+                                  onPressed: _isVerifying ? null : _verifyOtp,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: primaryColor,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: _isVerifying
+                                      ? const SizedBox(
+                                          height: 22,
+                                          width: 22,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Text(
+                                          'Verify OTP',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 20),
+
+                              Center(
+                                child: _resendSeconds > 0
+                                    ? Text(
+                                        'Resend OTP in $_resendSeconds seconds',
+                                        style: const TextStyle(
+                                          color: Colors.black54,
+                                          fontSize: 13,
                                         ),
                                       )
-                                    : const Text(
-                                        'Verify OTP',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                    : TextButton(
+                                        onPressed: _isResending
+                                            ? null
+                                            : () => _sendOtp(resend: true),
+                                        child: _isResending
+                                            ? const Text('Sending...')
+                                            : const Text(
+                                                'Resend OTP',
+                                                style: TextStyle(
+                                                  color: primaryColor,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
                                       ),
                               ),
-                            ),
 
-                            const SizedBox(height: 20),
-
-                            Center(
-                              child: _resendSeconds > 0
-                                  ? Text(
-                                      'Resend OTP in $_resendSeconds seconds',
-                                      style: const TextStyle(
-                                        color: Colors.black54,
-                                        fontSize: 13,
-                                      ),
-                                    )
-                                  : TextButton(
-                                      onPressed: _isResending
-                                          ? null
-                                          : () => _sendOtp(resend: true),
-                                      child: _isResending
-                                          ? const Text('Sending...')
-                                          : const Text(
-                                              'Resend OTP',
-                                              style: TextStyle(
-                                                color: primaryColor,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                    ),
-                            ),
-
-                            Center(
-                              child: TextButton(
-                                onPressed: _isVerifying
-                                    ? null
-                                    : _changeMobileNumber,
-                                child: const Text(
-                                  'Change mobile number',
-                                  style: TextStyle(color: Colors.black54),
+                              Center(
+                                child: TextButton(
+                                  onPressed: _isVerifying
+                                      ? null
+                                      : _changeMobileNumber,
+                                  child: const Text(
+                                    'Change mobile number',
+                                    style: TextStyle(color: Colors.black54),
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ],
 
                           if (_errorMessage.isNotEmpty) ...[

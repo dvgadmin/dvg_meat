@@ -13,11 +13,16 @@ class CartItemModel {
   /// Number of units selected
   final int quantity;
 
+  final String? cookingOptionId;
+  final String? cookingOptionName;
+
   CartItemModel({
     required this.product,
     required this.imageUrl,
     required this.selectedWeight,
     required this.quantity,
+    this.cookingOptionId,
+    this.cookingOptionName,
   });
 
   /// Price for ONE selected quantity
@@ -60,6 +65,8 @@ class CartItemModel {
     String? imageUrl,
     int? selectedWeight,
     int? quantity,
+    String? cookingOptionId,
+    String? cookingOptionName,
   }) {
     return CartItemModel(
       product: product,
@@ -68,6 +75,8 @@ class CartItemModel {
           selectedWeight ?? this.selectedWeight,
       quantity:
           quantity ?? this.quantity,
+      cookingOptionId: cookingOptionId ?? this.cookingOptionId,
+      cookingOptionName: cookingOptionName ?? this.cookingOptionName,
     );
   }
 }

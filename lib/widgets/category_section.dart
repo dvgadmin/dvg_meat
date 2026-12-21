@@ -5,19 +5,13 @@ class CategoryModel {
   final String name;
   final String image;
 
-  CategoryModel({
-    required this.name,
-    required this.image,
-  });
+  CategoryModel({required this.name, required this.image});
 }
 
 class CategorySection extends StatefulWidget {
   final Function(String) onCategorySelected;
 
-  const CategorySection({
-    super.key,
-    required this.onCategorySelected,
-  });
+  const CategorySection({super.key, required this.onCategorySelected});
 
   @override
   State<CategorySection> createState() => _CategorySectionState();
@@ -35,20 +29,14 @@ class _CategorySectionState extends State<CategorySection> {
   }
 
   Future<void> loadCategories() async {
-    final result =
-        await FirebaseStorage.instance.ref("Categories").listAll();
+    final result = await FirebaseStorage.instance.ref("Categories").listAll();
 
     List<CategoryModel> temp = [];
 
     for (Reference item in result.items) {
       String url = await item.getDownloadURL();
 
-      temp.add(
-        CategoryModel(
-          name: item.name.split(".").first,
-          image: url,
-        ),
-      );
+      temp.add(CategoryModel(name: item.name.split(".").first, image: url));
     }
 
     setState(() {
@@ -66,9 +54,7 @@ class _CategorySectionState extends State<CategorySection> {
     if (categories.isEmpty) {
       return const SizedBox(
         height: 110,
-        child: Center(
-          child: CircularProgressIndicator(),
-        ),
+        child: Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -113,11 +99,30 @@ class _CategorySectionState extends State<CategorySection> {
 
                   SizedBox(
                     width: 75,
-                    child: Text(
-                      category.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selectedIndex == index
+                            ? const Color(0xFF198754)
+                            : const Color(0xFFEAF3EC),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        category.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: selectedIndex == index
+                              ? Colors.white
+                              : const Color(0xFF24543B),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
                     ),
                   ),
                 ],

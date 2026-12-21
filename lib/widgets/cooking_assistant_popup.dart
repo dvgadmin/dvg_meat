@@ -1,3 +1,4 @@
+import 'package:confetti/confetti.dart';
 import 'package:dvg_meat/models/product_model.dart';
 import 'package:dvg_meat/widgets/recommendation_header.dart';
 import 'package:dvg_meat/widgets/recommendation_product_card.dart';
@@ -5,19 +6,25 @@ import 'package:flutter/material.dart';
 import 'package:dvg_meat/models/cooking_option_model.dart';
 import 'package:dvg_meat/services/cooking_option_service.dart';
 import 'package:dvg_meat/services/recommendation_service.dart';
-import 'package:dvg_meat/screens/basket_screen.dart';
+import 'package:dvg_meat/services/cart_service.dart';
 
 class CookingAssistantPopup extends StatefulWidget {
   final ProductModel product;
+  final int selectedWeight;
+  final int quantity;
+  final VoidCallback onViewBasket;
 
- const CookingAssistantPopup({
-  super.key,
-  required this.product,
-});
+  const CookingAssistantPopup({
+    super.key,
+    required this.product,
+    required this.selectedWeight,
+    required this.quantity,
+    required this.onViewBasket,
+  });
 
-@override
-State<CookingAssistantPopup> createState() =>
-    _CookingAssistantPopupState();
+  @override
+  State<CookingAssistantPopup> createState() =>
+      _CookingAssistantPopupState();
 }
 
 class _CookingAssistantPopupState
@@ -32,12 +39,30 @@ final RecommendationService _recommendationService =
     RecommendationService();
 List<ProductModel> _recommendations = [];
 
+final ConfettiController _confettiController =
+    ConfettiController(duration: const Duration(seconds: 2));
+
+  String? _selectedCookingOptionId;
+  String? _selectedCookingOptionName;
+
+final CartService _cartService = CartService();
+
 @override
 void initState() {
   super.initState();
 
   _futureCookingOptions =
       _service.getCookingOptions(widget.product.id);
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    _confettiController.play();
+  });
+}
+
+@override
+void dispose() {
+  _confettiController.dispose();
+  super.dispose();
 }
 
 Future<void> _onCookingOptionSelected(
@@ -48,12 +73,49 @@ Future<void> _onCookingOptionSelected(
     print("========== OPTION CLICKED ==========");
     print(option.nameEn);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("${widget.product.nameEn} added to basket"),
-        backgroundColor: Colors.green,
-      ),
+    setState(() {
+      _showRecommendations = true;
+    });
+
+    _confettiController.play();
+
+    print("UI Updated");
+
+    _selectedCookingOptionId = option.id;
+    _selectedCookingOptionName = option.nameEn;
+
+    final isAlreadyAdded = _cartService.containsItem(
+      product: widget.product,
+      selectedWeight: widget.selectedWeight,
+      cookingOptionId: option.id,
     );
+
+    if (isAlreadyAdded) {
+      await _showAlreadyAddedDialog(context, widget.product, option.nameEn);
+    } else {
+      _cartService.addItem(
+        product: widget.product,
+        imageUrl: widget.product.imageUrl,
+        selectedWeight: widget.selectedWeight,
+        quantity: widget.quantity,
+        cookingOptionId: option.id,
+        cookingOptionName: option.nameEn,
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "${widget.product.nameEn} added to basket",
+            softWrap: true,
+            maxLines: null,
+            overflow: TextOverflow.visible,
+          ),
+          backgroundColor: const Color(0xFF198754),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
 
     print("Loading recommendations...");
 
@@ -77,8 +139,9 @@ for (final p in products) {
       _showRecommendations = true;
     });
 
-    print("UI Updated");
+    _confettiController.play();
 
+    print("UI Updated");
   } catch (e, stack) {
     print("ERROR OCCURRED");
     print(e);
@@ -123,6 +186,68 @@ Widget _option(CookingOptionModel option) {
 
             const Icon(Icons.arrow_forward_ios,size:16)
 
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _othersOption() {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () async {
+        const cookingOptionId = "others";
+        const cookingOptionName = "Others";
+
+        setState(() {
+          _selectedCookingOptionId = cookingOptionId;
+          _selectedCookingOptionName = cookingOptionName;
+          _recommendations = [];
+          _showRecommendations = true;
+        });
+
+        final isAlreadyAdded = _cartService.containsItem(
+          product: widget.product,
+          selectedWeight: widget.selectedWeight,
+          cookingOptionId: cookingOptionId,
+        );
+
+        if (isAlreadyAdded) {
+          await _showAlreadyAddedDialog(context, widget.product, cookingOptionName);
+        } else {
+          _cartService.addItem(
+            product: widget.product,
+            imageUrl: widget.product.imageUrl,
+            selectedWeight: widget.selectedWeight,
+            quantity: widget.quantity,
+            cookingOptionId: cookingOptionId,
+            cookingOptionName: cookingOptionName,
+          );
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.grey.shade300),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Row(
+          children: [
+            Text("🍽️", style: TextStyle(fontSize: 24)),
+            SizedBox(width: 15),
+            Expanded(
+              child: Text(
+                "Others",
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 18,
+                ),
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios, size: 16),
           ],
         ),
       ),
@@ -257,6 +382,7 @@ Widget _buildRecommendationScreen() {
         // ==============================
         RecommendationHeader(
           productName: widget.product.nameEn,
+          productImageUrl: widget.product.imageUrl,
         ),
 
         const Divider(
@@ -288,6 +414,8 @@ Widget _buildRecommendationScreen() {
                     return RecommendationProductCard(
                             product: product,
                             isExpanded: _expandedRecommendationIndex == index,
+                            cookingOptionId: _selectedCookingOptionId,
+                            cookingOptionName: _selectedCookingOptionName,
                             onTap: () {
                               setState(() {
                                 if (_expandedRecommendationIndex == index) {
@@ -317,12 +445,25 @@ Widget _buildRecommendationScreen() {
           child: Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: ElevatedButton.icon(
                   onPressed: () {
                     Navigator.pop(context);
+                    Navigator.popUntil(context, (route) => route.isFirst);
                   },
-                  child: const Text(
-                    "Continue Shopping",
+                  icon: const Icon(Icons.shopping_bag_outlined),
+                  label: const Text("Continue Shopping"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF198754),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 52),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -330,19 +471,25 @@ Widget _buildRecommendationScreen() {
               const SizedBox(width: 10),
 
               Expanded(
-                child: ElevatedButton(
+                child: ElevatedButton.icon(
                   onPressed: () {
-  Navigator.pop(context);
-
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => const BasketScreen(),
-    ),
-  );
-},
-                  child: const Text(
-                    "View Basket",
+                    Navigator.pop(context);
+                    widget.onViewBasket();
+                  },
+                  icon: const Icon(Icons.shopping_cart_outlined),
+                  label: const Text("View Basket"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF198754),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 52),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -355,17 +502,19 @@ Widget _buildRecommendationScreen() {
 }
   @override
   Widget build(BuildContext context) {
-  return Material(
-    color: Colors.black54,
-    child: Center(
-      child: Container(
-        width: MediaQuery.of(context).size.width * .90,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: _showRecommendations
+    return Material(
+      color: Colors.black54,
+      child: Stack(
+        children: [
+          Center(
+            child: Container(
+              width: MediaQuery.of(context).size.width * .90,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: _showRecommendations
     ? _buildRecommendationScreen()
     : Column(
           mainAxisSize: MainAxisSize.min,
@@ -416,35 +565,69 @@ FutureBuilder<List<CookingOptionModel>>(
     final options = snapshot.data ?? [];
 
     if (options.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(20),
-        child: Text(
-          "No cooking options available.",
-        ),
+      return Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text("No cooking options available."),
+          ),
+          _othersOption(),
+        ],
       );
     }
 
     return Column(
-      children: options
-          .map((option) => _option(option))
-          .toList(),
+      children: [
+        ...options.map((option) => _option(option)),
+        _othersOption(),
+      ],
     );
   },
 ),
 
           ],
         ),
+            ),
+          ),
+
+          // ==============================
+          // CONFETTI - ANIMATED BURST
+          // ==============================
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConfettiWidget(
+              confettiController: _confettiController,
+              blastDirectionality: BlastDirectionality.explosive,
+              particleDrag: 0.05,
+              emissionFrequency: 0.05,
+              numberOfParticles: 20,
+              gravity: 0.1,
+              shouldLoop: false,
+              colors: const [
+                Colors.red,
+                Colors.green,
+                Colors.blue,
+                Colors.yellow,
+                Colors.purple,
+                Colors.orange,
+              ],
+              child: const SizedBox.shrink(),
+            ),
+          ),
+        ],
       ),
-    ),
-  );
-}
+    );
+  }
   
 }
 
 Future<void> showCookingAssistantPopup(
   BuildContext context,
-  ProductModel product,
-) {
+  ProductModel product, {
+  required int selectedWeight,
+  required int quantity,
+  required VoidCallback onViewBasket,
+}) {
   return showGeneralDialog(
     context: context,
     barrierDismissible: false,
@@ -453,7 +636,12 @@ Future<void> showCookingAssistantPopup(
     transitionDuration: const Duration(milliseconds: 250),
 
     pageBuilder: (context, animation, secondaryAnimation) {
-      return CookingAssistantPopup(product: product);
+      return CookingAssistantPopup(
+        product: product,
+        selectedWeight: selectedWeight,
+        quantity: quantity,
+        onViewBasket: onViewBasket,
+      );
     },
 
     transitionBuilder: (
@@ -475,6 +663,101 @@ Future<void> showCookingAssistantPopup(
             ),
           ),
           child: child,
+        ),
+      );
+    },
+  );
+}
+
+Future<void> _showAlreadyAddedDialog(
+  BuildContext context,
+  ProductModel product,
+  String purpose,
+) async {
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      return Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE8F5EC),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.shopping_basket_outlined,
+                  color: Color(0xFF198754),
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                "Already in Basket",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF198754),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                "${product.nameEn} for $purpose is already added to the basket.",
+                textAlign: TextAlign.center,
+                softWrap: true,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.45,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                "To change the quantity, increase or decrease it in the basket.",
+                textAlign: TextAlign.center,
+                softWrap: true,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: Colors.black54,
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF198754),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    "OK",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     },

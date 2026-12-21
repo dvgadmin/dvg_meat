@@ -12,12 +12,18 @@ class RecommendationProductCard extends StatefulWidget {
   final bool isExpanded;
   final VoidCallback onTap;
 
+  // Cooking purpose fields
+  final String? cookingOptionId;
+  final String? cookingOptionName;
+
   const RecommendationProductCard({
     super.key,
     required this.product,
     this.onAddToCart,
     required this.isExpanded,
     required this.onTap,
+    this.cookingOptionId,
+    this.cookingOptionName,
   });
 
   @override
@@ -392,6 +398,8 @@ class _RecommendationProductCardState
     imageUrl: widget.product.imageUrl,
     selectedWeight: _selectedWeight,
     quantity: _quantity,
+    cookingOptionId: widget.cookingOptionId,
+    cookingOptionName: widget.cookingOptionName,
   );
 print("========== CART TEST ==========");
 print("Cart Items: ${_cartService.items.length}");
@@ -411,9 +419,19 @@ print("==============================");
     SnackBar(
       content: Text(
         "${widget.product.nameEn} added to basket",
+        softWrap: true,
+        maxLines: null,
+        overflow: TextOverflow.visible,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
       ),
-      backgroundColor: Colors.green,
-      duration: const Duration(seconds: 2),
+      margin: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      backgroundColor: const Color(0xFF198754),
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 3),
     ),
   );
 },

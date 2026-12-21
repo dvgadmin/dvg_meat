@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'home_page.dart';
@@ -82,27 +84,65 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _openNextScreen() async {
-    await Future<void>.delayed(const Duration(milliseconds: 6000));
+    final user = FirebaseAuth.instance.currentUser;
+    final phoneNumber = user?.phoneNumber;
+    if (phoneNumber == null) {
+      await Future<void>.delayed(const Duration(milliseconds: 6000));
+    }
     if (!mounted) return;
 
     final navigator = Navigator.of(context);
+    Future<void> onVerified(
+      String mobileNumber,
+      String customerName,
+      bool isNewCustomer,
+    ) async {
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => HomePage(
+            mobileNumber: mobileNumber,
+            initialCustomerName: customerName,
+            isNewCustomer: isNewCustomer,
+          ),
+        ),
+        (_) => false,
+      );
+    }
+
+    Widget nextScreen;
+    if (phoneNumber == null) {
+      nextScreen = MobileLoginScreen(onVerified: onVerified);
+    } else {
+      final customerId = phoneNumber.replaceFirst(RegExp(r'^\+91'), '');
+      try {
+        final customer = await FirebaseFirestore.instance
+            .collection('CustomerDetails')
+            .doc(customerId)
+            .get();
+        if (!mounted) return;
+        if (customer.exists) {
+          nextScreen = HomePage(
+            mobileNumber: phoneNumber,
+            initialCustomerName: customer.data()?['Name']?.toString(),
+          );
+        } else {
+          nextScreen = MobileLoginScreen(
+            onVerified: onVerified,
+            resumeAuthenticatedSession: true,
+          );
+        }
+      } catch (_) {
+        nextScreen = MobileLoginScreen(
+          onVerified: onVerified,
+          resumeAuthenticatedSession: true,
+        );
+      }
+    }
+
+    if (!mounted) return;
     navigator.pushReplacement(
       PageRouteBuilder<void>(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            MobileLoginScreen(
-              onVerified: (mobileNumber) async {
-                debugPrint('OTP verified; opening home for $mobileNumber');
-
-                // navigator belongs to the app Navigator and remains valid after
-                // SplashScreen is replaced by MobileLoginScreen.
-                navigator.pushAndRemoveUntil(
-                  MaterialPageRoute<void>(
-                    builder: (_) => HomePage(mobileNumber: mobileNumber),
-                  ),
-                  (_) => false,
-                );
-              },
-            ),
+        pageBuilder: (context, animation, secondaryAnimation) => nextScreen,
         transitionDuration: const Duration(milliseconds: 450),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
@@ -213,8 +253,7 @@ class _SplashScreenState extends State<SplashScreen>
 
 class _BasketClipper extends CustomClipper<Path> {
   @override
-  Path getClip(Size size) => Path()
-    ..addRect(Rect.fromLTWH(250, 285, 285, 290));
+  Path getClip(Size size) => Path()..addRect(Rect.fromLTWH(250, 285, 285, 290));
 
   @override
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
@@ -243,8 +282,7 @@ class _LeafClipper extends CustomClipper<Path> {
 
 class _NexoraClipper extends CustomClipper<Path> {
   @override
-  Path getClip(Size size) => Path()
-    ..addRect(Rect.fromLTWH(245, 582, 1190, 78));
+  Path getClip(Size size) => Path()..addRect(Rect.fromLTWH(245, 582, 1190, 78));
 
   @override
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;

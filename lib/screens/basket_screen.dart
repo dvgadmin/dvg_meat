@@ -12,7 +12,9 @@ import '../services/razorpay_service.dart';
 import '../widgets/quantity_selector.dart';
 
 class BasketScreen extends StatefulWidget {
-  const BasketScreen({super.key});
+  final bool showAppBar;
+
+  const BasketScreen({super.key, this.showAppBar = true});
 
   @override
   State<BasketScreen> createState() => _BasketScreenState();
@@ -31,6 +33,7 @@ class _BasketScreenState extends State<BasketScreen> {
   @override
   void initState() {
     super.initState();
+    _cartService.addListener(_onCartChanged);
     _razorpayService = RazorpayService(
       onSuccess: _handlePaymentSuccess,
       onFailure: _handlePaymentFailure,
@@ -40,8 +43,15 @@ class _BasketScreenState extends State<BasketScreen> {
 
   @override
   void dispose() {
+    _cartService.removeListener(_onCartChanged);
     _razorpayService.dispose();
     super.dispose();
+  }
+
+  void _onCartChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _increaseQuantity(int index) {
@@ -85,16 +95,18 @@ class _BasketScreenState extends State<BasketScreen> {
       // ============================================================
       // APP BAR
       // ============================================================
-      appBar: AppBar(
-        title: const Text(
-          "My Basket",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.black,
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: const Text(
+                "My Basket",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              centerTitle: true,
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              foregroundColor: Colors.black,
+            )
+          : null,
 
       // ============================================================
       // BODY
@@ -245,6 +257,18 @@ class _BasketScreenState extends State<BasketScreen> {
 
                   const SizedBox(height: 10),
 
+                  if (item.cookingOptionName != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      "For ${item.cookingOptionName}",
+                      style: TextStyle(
+                        color: const Color(0xFF198754),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+
                   Row(
                     children: [
                       QuantitySelector(
@@ -283,9 +307,11 @@ class _BasketScreenState extends State<BasketScreen> {
   // ================================================================
 
   Widget _buildBasketSummary() {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 20 + bottomInset),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -409,7 +435,7 @@ class _BasketScreenState extends State<BasketScreen> {
               //   );
               // },
               child: const Text(
-                "Proceed to Checkout",
+                "Proceed to Payment",
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
             ),

@@ -7,11 +7,15 @@ import '../services/cart_service.dart';
 class ProductDetailsPage extends StatefulWidget {
   final ProductModel product;
   final String language;
+  final ValueChanged<int> onTabSelected;
+  final VoidCallback onLogoutPressed;
 
   const ProductDetailsPage({
     super.key,
     required this.product,
     required this.language,
+    required this.onTabSelected,
+    required this.onLogoutPressed,
   });
 
   @override
@@ -110,6 +114,16 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     return int.parse(value);
   }
 
+  Future<void> _addToCartAndOpenAssistant() async {
+    await showCookingAssistantPopup(
+      context,
+      currentProduct,
+      selectedWeight: _weightToGrams(selectedWeight),
+      quantity: quantity,
+      onViewBasket: () => widget.onTabSelected(1),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final product = currentProduct;
@@ -182,88 +196,119 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.all(15),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            boxShadow: [BoxShadow(blurRadius: 8, color: Colors.black12)],
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 0,
+        backgroundColor: const Color(0xFF198754),
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+        title: const Text(
+          'DVG Meat',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout),
+            onPressed: widget.onLogoutPressed,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    _cartService.addItem(
-                      product: currentProduct,
-                      imageUrl: currentProduct.imageUrl,
-                      selectedWeight: _weightToGrams(selectedWeight),
-                      quantity: quantity,
-                    );
-
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          "${currentProduct.nameEn} added to basket",
-                        ),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
-
-                    await showCookingAssistantPopup(context, currentProduct);
-                  },
-                  // onPressed: () async {
-                  //   await showCookingAssistantPopup(
-                  //     context,
-                  //     currentProduct,
-                  //   );
-                  // },
-                  icon: const Icon(Icons.shopping_cart_outlined),
-                  label: const Text("Add to Cart"),
-                ),
+        ],
+      ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Container(
+              padding: const EdgeInsets.all(15),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                boxShadow: [BoxShadow(blurRadius: 8, color: Colors.black12)],
               ),
-              // Expanded(
-              //   child: OutlinedButton.icon(
-              //     onPressed: () {},
-              //     icon: const Icon(Icons.shopping_cart_outlined),
-              //     label: const Text("Add to Cart"),
-              //     style: OutlinedButton.styleFrom(
-              //       foregroundColor: Colors.green,
-              //       side: const BorderSide(color: Colors.green),
-              //       minimumSize: const Size(double.infinity, 55),
-              //     ),
-              //   ),
-              // ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () {},
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    minimumSize: const Size(double.infinity, 55),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _addToCartAndOpenAssistant,
+                      icon: const Icon(Icons.shopping_cart_outlined),
+                      label: const Text("Add to Cart"),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF198754),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 55),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   ),
-                  child: const Text(
-                    "Buy Now",
-                    style: TextStyle(color: Colors.white),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _addToCartAndOpenAssistant,
+                      icon: const Icon(Icons.shopping_bag_outlined),
+                      label: const Text("Buy Now"),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF198754),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 55),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
+              ),
+            ),
+          ),
+          BottomNavigationBar(
+            currentIndex: 0,
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: const Color(0xFF24543B),
+            selectedItemColor: const Color(0xFFB7E4C7),
+            unselectedItemColor: Colors.white70,
+            onTap: widget.onTabSelected,
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.home_outlined),
+                label: 'Home',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.shopping_basket_outlined),
+                label: 'Basket',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.notifications_outlined),
+                label: 'Notifications',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.receipt_long_outlined),
+                label: 'Order History',
               ),
             ],
           ),
-        ),
+        ],
       ),
 
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            expandedHeight: 320,
-            pinned: true,
-            backgroundColor: Colors.white,
-            foregroundColor: Colors.black,
-
-            flexibleSpace: FlexibleSpaceBar(
-              background: Hero(
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 320,
+              child: Hero(
                 tag: product.id,
                 child: product.imageUrl.isNotEmpty
                     ? Image.network(product.imageUrl, fit: BoxFit.cover)
@@ -275,21 +320,12 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                       ),
               ),
             ),
-
-            actions: [
-              IconButton(
-                onPressed: () {},
-                icon: const Icon(Icons.favorite_border),
-              ),
-
-              IconButton(onPressed: () {}, icon: const Icon(Icons.share)),
-            ],
           ),
 
           SliverToBoxAdapter(
             child: Container(
               color: Colors.white,
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
 
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,83 +333,94 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                   Text(
                     selectedLanguage == "ta" ? product.nameTa : product.nameEn,
                     style: const TextStyle(
-                      fontSize: 28,
+                      fontSize: 24,
+                      height: 1.15,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 6),
 
                   Row(
                     children: [
-                      const Icon(Icons.star, color: Colors.orange, size: 22),
-
-                      const SizedBox(width: 5),
-
+                      const Icon(Icons.star, color: Colors.orange, size: 18),
+                      const SizedBox(width: 4),
                       Text(
                         product.rating.toString(),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
                       ),
-
-                      const SizedBox(width: 6),
-
+                      const SizedBox(width: 5),
                       Text(
                         "(${product.ratingCount} Reviews)",
-                        style: TextStyle(color: Colors.grey.shade600),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  Text(
-                    "₹${product.price.toStringAsFixed(0)}/${product.unit}",
-                    style: const TextStyle(
-                      color: Colors.green,
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.circle,
-                        size: 12,
-                        color: product.stock ? Colors.green : Colors.red,
-                      ),
-
-                      const SizedBox(width: 8),
-
-                      Text(
-                        product.stock ? "In Stock" : "Out of Stock",
                         style: TextStyle(
-                          color: product.stock ? Colors.green : Colors.red,
-                          fontWeight: FontWeight.bold,
+                          color: Colors.grey.shade600,
+                          fontSize: 13,
                         ),
                       ),
                     ],
                   ),
 
-                  const Divider(height: 35),
+                  const SizedBox(height: 8),
+
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          "₹${product.price.toStringAsFixed(0)}/${product.unit}",
+                          style: const TextStyle(
+                            color: Colors.green,
+                            fontSize: 26,
+                            height: 1.1,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.circle,
+                            size: 9,
+                            color: product.stock ? Colors.green : Colors.red,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            product.stock ? "In Stock" : "Out of Stock",
+                            style: TextStyle(
+                              color: product.stock ? Colors.green : Colors.red,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+
+                  const Divider(height: 20),
 
                   const Text(
                     "Description",
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
                   ),
 
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
 
                   Text(
                     selectedLanguage == "ta"
                         ? product.descriptionTa
                         : product.descriptionEn,
-                    style: TextStyle(height: 1.6, color: Colors.grey.shade700),
+                    style: TextStyle(
+                      height: 1.45,
+                      color: Colors.grey.shade700,
+                    ),
                   ),
 
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 16),
 
                   // const Text(
                   //   "Select Weight",

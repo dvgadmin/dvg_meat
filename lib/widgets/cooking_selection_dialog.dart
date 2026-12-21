@@ -105,9 +105,9 @@ class _CookingSelectionDialogState
 
                       activeColor: Colors.red,
 
-                      title: Text(item.name),
+                      title: Text(item.nameEn),
 
-                      subtitle: Text(item.cutType),
+                      subtitle: Text(item.cutTypeEn),
 
                       onChanged: (value) {
 

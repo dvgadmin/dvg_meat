@@ -72,6 +72,29 @@ return await FirestoreService.getProductById(
       return [];
     }
   }
+
+  Future<List<ProductModel>> getRecommendations(String productId) async {
+    try {
+      final snapshot = await _firestore
+          .collection('Products')
+          .doc(productId)
+          .collection('Recommendations')
+          .where('active', isEqualTo: true)
+          .orderBy('displayOrder')
+          .get();
+
+      final futures = snapshot.docs.map((doc) async {
+        final recommendation = RecommendationModel.fromFirestore(doc);
+        return FirestoreService.getProductById(recommendation.productId);
+      });
+
+      final products = await Future.wait(futures);
+      return products.whereType<ProductModel>().toList();
+    } catch (e) {
+      print('General Recommendation Error: $e');
+      return [];
+    }
+  }
 }
 
 
