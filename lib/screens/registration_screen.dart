@@ -1,10 +1,16 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../services/serviceable_location_service.dart';
 import 'home_page.dart';
+import 'location_picker_screen.dart';
 
 class RegistrationScreen extends StatefulWidget {
   final String mobileNumber;
@@ -36,14 +42,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _doorNumberController = TextEditingController();
   final _streetController = TextEditingController();
   final _addressMobileController = TextEditingController();
+  final _imagePicker = ImagePicker();
   DateTime? _dateOfBirth;
   String? _selectedGender;
   String? _selectedPinCode;
   String? _selectedVillage;
+  LatLng? _selectedDeliveryLocation;
+  LatLng? _selectedVillageLocation;
+  XFile? _selectedHouseImage;
+  String? _existingHouseImageUrl;
+  String? _existingHouseImagePath;
   List<String> _pinCodes = [];
   List<String> _areas = [];
   bool _loadingLocations = true;
   bool _loadingAreas = false;
+  bool _loadingVillageLocation = false;
   String? _locationError;
   String? _areaError;
   bool _saving = false;
@@ -59,6 +72,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _streetController.text = (address['Street'] ?? '').toString();
       _selectedPinCode = address['Pincode']?.toString();
       _selectedVillage = address['Village']?.toString();
+      final deliveryLocation = address['DeliveryLocation'];
+      if (deliveryLocation is GeoPoint) {
+        _selectedDeliveryLocation = LatLng(
+          deliveryLocation.latitude,
+          deliveryLocation.longitude,
+        );
+      }
+      _existingHouseImageUrl = address['HouseImageUrl']?.toString();
+      _existingHouseImagePath = address['HouseImagePath']?.toString();
       final contactNumber = (address['MobileNumber'] ?? widget.mobileNumber)
           .toString();
       _addressMobileController.text = contactNumber.replaceFirst(
@@ -117,6 +139,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             : null;
         _loadingAreas = false;
       });
+      if (_selectedVillage != null) {
+        await _loadVillageLocation(pinCode, _selectedVillage!);
+      }
     } catch (_) {
       if (!mounted || _selectedPinCode != pinCode) return;
       setState(() {
@@ -124,6 +149,151 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         _areaError = 'Unable to load areas for this PIN code.';
       });
     }
+  }
+
+  Future<void> _loadVillageLocation(String pinCode, String village) async {
+    setState(() => _loadingVillageLocation = true);
+    try {
+      final location = await ServiceableLocationService.getAreaLocation(
+        pinCode,
+        village,
+      );
+      if (!mounted ||
+          _selectedPinCode != pinCode ||
+          _selectedVillage != village) {
+        return;
+      }
+      setState(() {
+        _selectedVillageLocation = location == null
+            ? null
+            : LatLng(location.latitude, location.longitude);
+        _loadingVillageLocation = false;
+      });
+    } catch (_) {
+      if (!mounted ||
+          _selectedPinCode != pinCode ||
+          _selectedVillage != village) {
+        return;
+      }
+      setState(() {
+        _selectedVillageLocation = null;
+        _loadingVillageLocation = false;
+      });
+    }
+  }
+
+  Future<String> _allocateNextAddressId({
+    required DocumentReference<Map<String, dynamic>> customerRef,
+    required CollectionReference<Map<String, dynamic>> addressCollection,
+  }) async {
+    final existingAddresses = await addressCollection.get();
+    final highestNamedAddress = existingAddresses.docs
+        .map((address) {
+          final match = RegExp(
+            r'^address(\d+)$',
+            caseSensitive: false,
+          ).firstMatch(address.id);
+          return int.tryParse(match?.group(1) ?? '') ?? 0;
+        })
+        .fold<int>(0, (highest, number) => number > highest ? number : highest);
+    final initialSequence = existingAddresses.size > highestNamedAddress
+        ? existingAddresses.size
+        : highestNamedAddress;
+
+    return FirebaseFirestore.instance.runTransaction((transaction) async {
+      final customerSnapshot = await transaction.get(customerRef);
+      final savedSequence = customerSnapshot.data()?['addressSequence'];
+      final currentSequence =
+          savedSequence is num && savedSequence.toInt() > initialSequence
+          ? savedSequence.toInt()
+          : initialSequence;
+      final nextSequence = currentSequence + 1;
+      final addressRef = addressCollection.doc('address$nextSequence');
+      final existingAddress = await transaction.get(addressRef);
+      if (existingAddress.exists) {
+        throw StateError('Address sequence is already in use.');
+      }
+
+      transaction.set(customerRef, {
+        'addressSequence': nextSequence,
+      }, SetOptions(merge: true));
+      return addressRef.id;
+    });
+  }
+
+  Future<void> _pickHouseImage(ImageSource source) async {
+    try {
+      final image = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 85,
+        maxWidth: 1800,
+      );
+      if (image != null && mounted) {
+        setState(() {
+          _selectedHouseImage = image;
+          _error = null;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Unable to select the house image: $error');
+      }
+    }
+  }
+
+  Future<void> _showHouseImageSourcePicker() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from photos'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source != null) await _pickHouseImage(source);
+  }
+
+  Future<String?> _uploadHouseImage({
+    required String customerId,
+    required String addressId,
+  }) async {
+    final image = _selectedHouseImage;
+    if (image == null) return _existingHouseImageUrl;
+
+    final selectedExtension = image.name.split('.').last.toLowerCase();
+    const supportedExtensions = {'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'};
+    final extension = supportedExtensions.contains(selectedExtension)
+        ? selectedExtension
+        : 'jpg';
+    final contentType =
+        image.mimeType ??
+        switch (extension) {
+          'png' => 'image/png',
+          'webp' => 'image/webp',
+          'heic' => 'image/heic',
+          'heif' => 'image/heif',
+          _ => 'image/jpeg',
+        };
+    final storagePath =
+        'CustomerDetails/$customerId/Address/$addressId/house_exterior.$extension';
+    final storageReference = FirebaseStorage.instance.ref(storagePath);
+    await storageReference.putFile(
+      File(image.path),
+      SettableMetadata(contentType: contentType),
+    );
+    _existingHouseImagePath = storagePath;
+    return storageReference.getDownloadURL();
   }
 
   @override
@@ -151,11 +321,19 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           .collection('CustomerDetails')
           .doc(customerId);
       final addressCollection = customerRef.collection('Address');
-      final addressRef = widget.isEditingAddress
-          ? addressCollection.doc(widget.addressDocumentId!)
+      final addressId = widget.isEditingAddress
+          ? widget.addressDocumentId!
           : widget.isAddingAddress
-          ? addressCollection.doc()
-          : addressCollection.doc('address1');
+          ? await _allocateNextAddressId(
+              customerRef: customerRef,
+              addressCollection: addressCollection,
+            )
+          : 'address1';
+      final previousHouseImagePath = _existingHouseImagePath;
+      final uploadedImageUrl = await _uploadHouseImage(
+        customerId: customerId,
+        addressId: addressId,
+      );
       final addressData = {
         'District': 'Karur',
         'DoorNo': _doorNumberController.text.trim(),
@@ -163,18 +341,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         'Pincode': int.parse(_selectedPinCode!),
         'Street': _streetController.text.trim(),
         'Village': _selectedVillage,
+        'DeliveryLocation': GeoPoint(
+          _selectedDeliveryLocation!.latitude,
+          _selectedDeliveryLocation!.longitude,
+        ),
         'MobileNumber': widget.isAddressOnly
             ? '+91${_addressMobileController.text.trim()}'
             : widget.mobileNumber,
+        if (uploadedImageUrl != null) 'HouseImageUrl': uploadedImageUrl,
+        if (_existingHouseImagePath != null)
+          'HouseImagePath': _existingHouseImagePath,
       };
 
       if (widget.isAddressOnly) {
-        await addressRef.set(addressData);
+        await addressCollection.doc(addressId).set(addressData);
+        await _deleteReplacedHouseImage(previousHouseImagePath);
         if (!mounted) return;
-        Navigator.of(context).pop(addressRef.id);
+        Navigator.of(context).pop(addressId);
         return;
       }
 
+      final addressRef = addressCollection.doc(addressId);
       final batch = firestore.batch();
       batch.set(customerRef, {
         'Name': _nameController.text.trim(),
@@ -186,6 +373,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       });
       batch.set(addressRef, addressData);
       await batch.commit();
+      await _deleteReplacedHouseImage(previousHouseImagePath);
 
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
@@ -203,6 +391,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _deleteReplacedHouseImage(String? previousPath) async {
+    final currentPath = _existingHouseImagePath;
+    if (_selectedHouseImage == null ||
+        previousPath == null ||
+        previousPath == currentPath) {
+      return;
+    }
+    try {
+      await FirebaseStorage.instance.ref(previousPath).delete();
+    } catch (error) {
+      debugPrint('Previous house image cleanup failed: $error');
     }
   }
 
@@ -437,6 +639,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 setState(() {
                                   _selectedPinCode = pinCode;
                                   _selectedVillage = null;
+                                  _selectedVillageLocation = null;
+                                  _selectedDeliveryLocation = null;
+                                  _loadingVillageLocation = false;
                                   _areas = [];
                                 });
                                 if (pinCode != null) _loadAreas(pinCode);
@@ -486,8 +691,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 _loadingAreas ||
                                 _areaError != null
                             ? null
-                            : (village) =>
-                                  setState(() => _selectedVillage = village),
+                            : (village) {
+                                setState(() {
+                                  _selectedVillage = village;
+                                  _selectedVillageLocation = null;
+                                  _selectedDeliveryLocation = null;
+                                  _loadingVillageLocation = false;
+                                });
+                                if (village != null &&
+                                    _selectedPinCode != null) {
+                                  _loadVillageLocation(
+                                    _selectedPinCode!,
+                                    village,
+                                  );
+                                }
+                              },
                         validator: (value) => value == null
                             ? 'Select your village or area.'
                             : null,
@@ -505,6 +723,123 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           child: const Text('Retry loading areas'),
                         ),
                       ],
+                      const SizedBox(height: 16),
+                      FormField<LatLng>(
+                        key: ValueKey('$_selectedPinCode/$_selectedVillage'),
+                        initialValue: _selectedDeliveryLocation,
+                        validator: (value) => value == null
+                            ? 'Pin the delivery location on the map.'
+                            : null,
+                        builder: (field) => InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'Delivery location',
+                            enabled: _selectedVillageLocation != null,
+                            prefixIcon: const Icon(Icons.map_outlined),
+                            border: const OutlineInputBorder(),
+                            errorText: field.errorText,
+                            helperText: _selectedVillage == null
+                                ? 'Select a village or area first.'
+                                : _loadingVillageLocation
+                                ? 'Loading village coordinates...'
+                                : _selectedVillageLocation == null
+                                ? 'Village coordinates are unavailable.'
+                                : null,
+                          ),
+                          child: InkWell(
+                            onTap: _selectedVillageLocation == null
+                                ? null
+                                : () async {
+                                    final location = await Navigator.of(context)
+                                        .push<LatLng>(
+                                          MaterialPageRoute<LatLng>(
+                                            builder: (_) => LocationPickerScreen(
+                                              initialLocation:
+                                                  _selectedDeliveryLocation ??
+                                                  _selectedVillageLocation!,
+                                            ),
+                                          ),
+                                        );
+                                    if (location != null && mounted) {
+                                      setState(() {
+                                        _selectedDeliveryLocation = location;
+                                      });
+                                      field.didChange(location);
+                                    }
+                                  },
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _selectedDeliveryLocation == null
+                                        ? 'Choose on map'
+                                        : '${_selectedDeliveryLocation!.latitude.toStringAsFixed(6)}, '
+                                              '${_selectedDeliveryLocation!.longitude.toStringAsFixed(6)}',
+                                  ),
+                                ),
+                                const Icon(Icons.pin_drop_outlined),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'House / apartment exterior photo',
+                          prefixIcon: Icon(Icons.home_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_selectedHouseImage != null ||
+                                (_existingHouseImageUrl?.isNotEmpty ??
+                                    false)) ...[
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: _selectedHouseImage != null
+                                    ? Image.file(
+                                        File(_selectedHouseImage!.path),
+                                        height: 180,
+                                        fit: BoxFit.cover,
+                                      )
+                                    : Image.network(
+                                        _existingHouseImageUrl!,
+                                        height: 180,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) =>
+                                            const SizedBox(
+                                              height: 100,
+                                              child: Center(
+                                                child: Icon(
+                                                  Icons.broken_image_outlined,
+                                                ),
+                                              ),
+                                            ),
+                                      ),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                            OutlinedButton.icon(
+                              onPressed: _showHouseImageSourcePicker,
+                              icon: Icon(
+                                _selectedHouseImage == null &&
+                                        (_existingHouseImageUrl?.isEmpty ??
+                                            true)
+                                    ? Icons.add_a_photo_outlined
+                                    : Icons.swap_horiz,
+                              ),
+                              label: Text(
+                                _selectedHouseImage == null &&
+                                        (_existingHouseImageUrl?.isEmpty ??
+                                            true)
+                                    ? 'Add photo'
+                                    : 'Replace photo',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       const InputDecorator(
                         decoration: InputDecoration(

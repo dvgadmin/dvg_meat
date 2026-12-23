@@ -143,6 +143,53 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
         .join(', ');
   }
 
+  Widget _buildHouseImage(Object? imageUrl) {
+    final url = imageUrl?.toString();
+    final hasImage = url != null && url.isNotEmpty;
+
+    return SizedBox(
+      width: 96,
+      height: 68,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: hasImage
+            ? Image.network(
+                url,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _houseImagePlaceholder(),
+              )
+            : _houseImagePlaceholder(),
+      ),
+    );
+  }
+
+  Widget _houseImagePlaceholder() => Container(
+    color: Colors.grey.shade100,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        const Icon(Icons.home_outlined, size: 32, color: Colors.black26),
+        Positioned.fill(
+          child: Center(
+            child: Transform.rotate(
+              angle: -0.5,
+              child: Container(
+                width: 104,
+                color: Colors.white.withValues(alpha: 0.8),
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: const Text(
+                  'Image unavailable',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 9, color: Colors.black54),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
   void _confirmAddress() {
     final selected = _addresses
         .where((address) => address.id == _selectedAddressId)
@@ -239,63 +286,113 @@ class _DeliveryAddressScreenState extends State<DeliveryAddressScreen> {
                         ),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: RadioListTile<String>(
-                        value: address.id,
-                        activeColor: green,
-                        secondary: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              onPressed: () => _editAddress(address),
-                              tooltip: 'Edit address',
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.edit_outlined, size: 20),
-                            ),
-                            IconButton(
-                              onPressed: () => _deleteAddress(address),
-                              tooltip: 'Delete address',
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                size: 20,
-                                color: Colors.red,
-                              ),
-                            ),
-                          ],
-                        ),
-                        title: Text(
-                          (address.data()['Name'] ?? 'Delivery address')
-                              .toString(),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: address.id == _selectedAddressId
-                                ? green
-                                : Colors.black,
-                          ),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                      child: InkWell(
+                        onTap: () =>
+                            setState(() => _selectedAddressId = address.id),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Text(_addressSummary(address.data())),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.phone_outlined,
-                                    size: 15,
-                                    color: address.id == _selectedAddressId
-                                        ? green
-                                        : Colors.black54,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    (address.data()['MobileNumber'] ??
-                                            widget.mobileNumber)
-                                        .toString(),
-                                  ),
-                                ],
+                              Radio<String>(
+                                value: address.id,
+                                activeColor: green,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      (address.data()['Name'] ??
+                                              'Delivery address')
+                                          .toString(),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: address.id == _selectedAddressId
+                                            ? green
+                                            : Colors.black,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(_addressSummary(address.data())),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.phone_outlined,
+                                          size: 15,
+                                          color:
+                                              address.id == _selectedAddressId
+                                              ? green
+                                              : Colors.black54,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            (address.data()['MobileNumber'] ??
+                                                    widget.mobileNumber)
+                                                .toString(),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              SizedBox(
+                                width: 96,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _buildHouseImage(
+                                      address.data()['HouseImageUrl'],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceEvenly,
+                                      children: [
+                                        IconButton(
+                                          onPressed: () =>
+                                              _editAddress(address),
+                                          tooltip: 'Edit address',
+                                          visualDensity: VisualDensity.compact,
+                                          constraints:
+                                              const BoxConstraints.tightFor(
+                                                width: 40,
+                                                height: 40,
+                                              ),
+                                          padding: EdgeInsets.zero,
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            size: 20,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          onPressed: () =>
+                                              _deleteAddress(address),
+                                          tooltip: 'Delete address',
+                                          visualDensity: VisualDensity.compact,
+                                          constraints:
+                                              const BoxConstraints.tightFor(
+                                                width: 40,
+                                                height: 40,
+                                              ),
+                                          padding: EdgeInsets.zero,
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            size: 20,
+                                            color: Colors.red,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),

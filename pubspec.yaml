@@ -48,6 +48,9 @@ dependencies:
   file_saver: ^0.4.0
   phone_hint_android: ^1.2.0
   confetti: ^0.8.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  image_picker: ^1.2.4
   
 
 dev_dependencies:
